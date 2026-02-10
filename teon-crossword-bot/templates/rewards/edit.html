@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ tier|title }} Rewards - Teon R Crossword Admin{% endblock %}
+
+{% block content %}
+<h2>✏️ Edit {{ tier|title }} Rewards</h2>
+
+<div class="card">
+    <form method="POST" id="rewardsForm">
+        <div id="rewardsList">
+            {% for item in rewards %}
+            <div class="reward-item">
+                <input type="text" name="name_en[]" placeholder="Item Name (English)" value="{{ item.name_en }}" required>
+                <input type="number" name="quantity[]" placeholder="Qty" value="{{ item.quantity }}" min="1" class="quantity-input" required>
+                <input type="text" name="icon[]" placeholder="Icon (optional)" value="{{ item.icon }}">
+                <button type="button" class="btn btn-danger" onclick="removeRewardItem(this)">✕</button>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <button type="button" class="btn btn-secondary" onclick="addRewardItem()">➕ Add Item</button>
+        
+        <hr style="margin: 20px 0;">
+        
+        <div style="display: flex; gap: 10px;">
+            <button type="submit" class="btn btn-success">💾 Save Changes</button>
+            <a href="{{ url_for('rewards_list') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+function addRewardItem() {
+    const container = document.getElementById('rewardsList');
+    const div = document.createElement('div');
+    div.className = 'reward-item';
+    div.innerHTML = `
+        <input type="text" name="name_en[]" placeholder="Item Name (English)" required>
+        <input type="number" name="quantity[]" placeholder="Qty" value="1" min="1" class="quantity-input" required>
+        <input type="text" name="icon[]" placeholder="Icon (optional)">
+        <button type="button" class="btn btn-danger" onclick="removeRewardItem(this)">✕</button>
+    `;
+    container.appendChild(div);
+}
+
+function removeRewardItem(btn) {
+    const items = document.querySelectorAll('.reward-item');
+    if (items.length > 1) {
+        btn.parentElement.remove();
+    } else {
+        alert('At least one reward item is required!');
+    }
+}
+</script>
+{% endblock %}
