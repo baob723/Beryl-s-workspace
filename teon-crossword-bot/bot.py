@@ -7,7 +7,8 @@ import string
 from datetime import datetime, date
 from database import Database
 from config import (
-    DISCORD_TOKEN, DISCORD_GUILD_ID, DISCORD_ADMIN_ROLE_ID, MAX_ATTEMPTS_PER_LEVEL, HINTS_PER_LEVEL,
+    DISCORD_TOKEN, DISCORD_GUILD_ID, DISCORD_ADMIN_ROLE_ID, DISCORD_COMMAND_SYNC_MODE,
+    MAX_ATTEMPTS_PER_LEVEL, HINTS_PER_LEVEL,
     DIFFICULTY_EASY, DIFFICULTY_MEDIUM, DIFFICULTY_HARD,
     TIER_BRONZE, TIER_SILVER, TIER_GOLD,
     STATE_NOT_STARTED, STATE_EASY_IN_PROGRESS, STATE_EASY_COMPLETED,
@@ -385,18 +386,17 @@ class CrosswordBot(discord.Client):
         self.tree = app_commands.CommandTree(self)
         
     async def setup_hook(self):
-        # 先进行全局同步（确保所有命令已注册到 Discord）
-        await self.tree.sync()
-        print("Commands registered globally")
-        
-        if DISCORD_GUILD_ID:
-            # 再同步到特定服务器（立即生效）
+        # 根据配置选择同步模式，避免命令重复
+        if DISCORD_COMMAND_SYNC_MODE == 'guild' and DISCORD_GUILD_ID:
+            # 开发模式：仅同步到指定服务器（立即生效，适合测试）
             guild = discord.Object(id=DISCORD_GUILD_ID)
-            # 复制全局命令到服务器
             self.tree.copy_global_to(guild=guild)
-            # 同步到服务器
             await self.tree.sync(guild=guild)
-            print(f"Commands synced to guild {DISCORD_GUILD_ID}")
+            print(f"Commands synced to guild {DISCORD_GUILD_ID} (guild mode)")
+        else:
+            # 生产模式：使用全局同步（推荐，需要 1-2 小时生效）
+            await self.tree.sync()
+            print("Commands registered globally (global mode)")
 
 client = CrosswordBot()
 

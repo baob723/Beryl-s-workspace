@@ -8,6 +8,12 @@ DISCORD_TOKEN = os.getenv('DISCORD_TOKEN')
 DISCORD_GUILD_ID = int(os.getenv('DISCORD_GUILD_ID', 0))
 DISCORD_ADMIN_ROLE_ID = int(os.getenv('DISCORD_ADMIN_ROLE_ID', 0))
 
+# Command Sync Mode
+# 'global' - Use global commands (recommended for production, takes 1-2 hours to propagate)
+# 'guild' - Use guild-specific commands (for development/testing, instant sync)
+# Only set to 'guild' during development, use 'global' for production to avoid duplicates
+DISCORD_COMMAND_SYNC_MODE = os.getenv('DISCORD_COMMAND_SYNC_MODE', 'global')
+
 # Admin Panel Configuration
 ADMIN_PANEL_HOST = os.getenv('ADMIN_PANEL_HOST', '127.0.0.1')
 ADMIN_PANEL_PORT = int(os.getenv('ADMIN_PANEL_PORT', 5000))
