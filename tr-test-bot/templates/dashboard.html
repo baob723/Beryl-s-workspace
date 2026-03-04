@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Teon R Crossword Admin{% endblock %}
+
+{% block content %}
+<h2>Dashboard</h2>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3>🟢 Easy Questions</h3>
+        <div class="number">{{ question_stats.easy }}</div>
+    </div>
+    <div class="stat-card">
+        <h3>🟡 Medium Questions</h3>
+        <div class="number">{{ question_stats.medium }}</div>
+    </div>
+    <div class="stat-card">
+        <h3>🔴 Hard Questions</h3>
+        <div class="number">{{ question_stats.hard }}</div>
+    </div>
+</div>
+
+<div class="code-stats">
+    <div class="code-stat-card">
+        <h4>🥉 Bronze Codes</h4>
+        <div class="stat-row">
+            <span>Total:</span>
+            <strong>{{ code_stats.bronze.total }}</strong>
+        </div>
+        <div class="stat-row">
+            <span>Used:</span>
+            <strong>{{ code_stats.bronze.used }}</strong>
+        </div>
+        <div class="stat-row">
+            <span>Remaining:</span>
+            <strong style="color: {% if code_stats.bronze.unused < 100 %}red{% else %}green{% endif %};">{{ code_stats.bronze.unused }}</strong>
+        </div>
+    </div>
+    <div class="code-stat-card">
+        <h4>🥈 Silver Codes</h4>
+        <div class="stat-row">
+            <span>Total:</span>
+            <strong>{{ code_stats.silver.total }}</strong>
+        </div>
+        <div class="stat-row">
+            <span>Used:</span>
+            <strong>{{ code_stats.silver.used }}</strong>
+        </div>
+        <div class="stat-row">
+            <span>Remaining:</span>
+            <strong style="color: {% if code_stats.silver.unused < 100 %}red{% else %}green{% endif %};">{{ code_stats.silver.unused }}</strong>
+        </div>
+    </div>
+    <div class="code-stat-card">
+        <h4>🥇 Gold Codes</h4>
+        <div class="stat-row">
+            <span>Total:</span>
+            <strong>{{ code_stats.gold.total }}</strong>
+        </div>
+        <div class="stat-row">
+            <span>Used:</span>
+            <strong>{{ code_stats.gold.used }}</strong>
+        </div>
+        <div class="stat-row">
+            <span>Remaining:</span>
+            <strong style="color: {% if code_stats.gold.unused < 100 %}red{% else %}green{% endif %};">{{ code_stats.gold.unused }}</strong>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>📅 Today's Date: {{ today }}</h2>
+    <p>Challenge resets daily at 10:00 AM</p>
+    <br>
+    <a href="{{ url_for('daily_questions') }}" class="btn btn-primary">Set Today's Questions</a>
+    <a href="{{ url_for('codes_import') }}" class="btn btn-success">Import Reward Codes</a>
+</div>
+{% endblock %}

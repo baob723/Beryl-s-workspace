@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  teonr-bot:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: teonr-bot
+    restart: unless-stopped
+    environment:
+      - BOT_MODE=bot
+      - TZ=Asia/Shanghai
+    env_file:
+      - ../trc_bot.env
+    volumes:
+      - ../data:/app/data
+      - ../logs:/app/logs
+    networks:
+      - teonr-network
+
+  teonr-admin:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: teonr-admin
+    restart: unless-stopped
+    environment:
+      - BOT_MODE=admin
+      - TZ=Asia/Shanghai
+      - FLASK_PORT=5000
+    env_file:
+      - ../trc_bot.env
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../data:/app/data
+      - ../logs:/app/logs
+    networks:
+      - teonr-network
+
+  teonr-scheduler:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: teonr-scheduler
+    restart: unless-stopped
+    environment:
+      - BOT_MODE=scheduler
+      - TZ=Asia/Shanghai
+    env_file:
+      - ../trc_bot.env
+    volumes:
+      - ../data:/app/data
+      - ../logs:/app/logs
+    networks:
+      - teonr-network
+
+networks:
+  teonr-network:
+    driver: bridge
+
+volumes:
+  teonr-data:
+  teonr-logs:

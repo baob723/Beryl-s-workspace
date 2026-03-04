@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Reward Contents - Teon R Crossword Admin{% endblock %}
+
+{% block content %}
+<h2>🎁 Reward Contents Management</h2>
+
+<div class="card">
+    <h3>🥉 Bronze Rewards (Complete Easy)</h3>
+    <ul style="margin: 15px 0; padding-left: 20px;">
+        {% for item in bronze_rewards %}
+        <li>{{ item.name_en }} x{{ item.quantity }}</li>
+        {% else %}
+        <li style="color: #999;">Not configured (using defaults)</li>
+        {% endfor %}
+    </ul>
+    <a href="{{ url_for('rewards_edit', tier='bronze') }}" class="btn btn-primary">Edit Bronze Rewards</a>
+</div>
+
+<div class="card">
+    <h3>🥈 Silver Rewards (Complete Medium)</h3>
+    <ul style="margin: 15px 0; padding-left: 20px;">
+        {% for item in silver_rewards %}
+        <li>{{ item.name_en }} x{{ item.quantity }}</li>
+        {% else %}
+        <li style="color: #999;">Not configured (using defaults)</li>
+        {% endfor %}
+    </ul>
+    <a href="{{ url_for('rewards_edit', tier='silver') }}" class="btn btn-primary">Edit Silver Rewards</a>
+</div>
+
+<div class="card">
+    <h3>🥇 Gold Rewards (Complete Hard)</h3>
+    <ul style="margin: 15px 0; padding-left: 20px;">
+        {% for item in gold_rewards %}
+        <li>{{ item.name_en }} x{{ item.quantity }}</li>
+        {% else %}
+        <li style="color: #999;">Not configured (using defaults)</li>
+        {% endfor %}
+    </ul>
+    <a href="{{ url_for('rewards_edit', tier='gold') }}" class="btn btn-primary">Edit Gold Rewards</a>
+</div>
+
+<div class="card" style="background: #f8f9fa;">
+    <h4>💡 Note</h4>
+    <p>These reward descriptions are visible to players in the game. Make sure to use English text that matches the game items.</p>
+</div>
+{% endblock %}
