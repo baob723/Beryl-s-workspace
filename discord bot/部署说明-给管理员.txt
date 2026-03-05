@@ -52,7 +52,7 @@ SECRET_KEY=abc123xyz
 【验证部署成功】
 1. Bot 在 Discord 中显示为在线状态
 2. 在 Discord 中输入 /game 命令有响应
-3. 管理后台可访问（如部署）：http://服务器IP:5000
+3. 管理后台可访问（如部署）：http://discordbotadmin.lakoo.net:5000/
 
 【常见问题】
 

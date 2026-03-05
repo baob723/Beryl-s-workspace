@@ -196,10 +196,10 @@ sudo tail -f /opt/teonr-bot/logs/bot.log
 如果部署了管理后台，访问地址：
 
 ```
-http://your-server-ip:5000
+http://discordbotadmin.lakoo.net:5000/
 ```
 
-建议使用 Nginx 反向代理并配置 HTTPS。
+**注意**：Admin 面板仅支持 HTTP，如需 HTTPS 请使用 Nginx 反向代理。
 
 ---
 

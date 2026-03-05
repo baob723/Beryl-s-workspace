@@ -105,3 +105,9 @@ https://github.com/beryl007/Beryl-s-workspace.git
 ```
 
 代码位于仓库内的 `discord bot/` 文件夹中。
+
+## Admin 面板地址
+
+```
+http://discordbotadmin.lakoo.net:5000/
+```
