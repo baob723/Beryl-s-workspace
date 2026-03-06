@@ -1,0 +1,621 @@
+{
+  "version": "1.0.0",
+  "last_updated": "2026-03-06",
+  "categories": {
+    "系统": {
+      "zh": "系统",
+      "en": "System"
+    },
+    "任务": {
+      "zh": "任务",
+      "en": "Quest"
+    },
+    "道具": {
+      "zh": "道具",
+      "en": "Item"
+    },
+    "装备": {
+      "zh": "装备",
+      "en": "Equipment"
+    },
+    "地监": {
+      "zh": "地监",
+      "en": "Dungeon"
+    },
+    "挑战地监": {
+      "zh": "挑战地监",
+      "en": "Challenge Dungeon"
+    },
+    "血盟": {
+      "zh": "血盟",
+      "en": "Clan"
+    },
+    "公会": {
+      "zh": "血盟",
+      "en": "Clan",
+      "note": "使用血盟而不是公会"
+    },
+    "组队": {
+      "zh": "组队",
+      "en": "Party"
+    },
+    "队伍": {
+      "zh": "队伍",
+      "en": "Party"
+    },
+    "角色": {
+      "zh": "角色",
+      "en": "Character"
+    },
+    "玩家": {
+      "zh": "玩家",
+      "en": "Player"
+    },
+    "冒险者": {
+      "zh": "冒险者",
+      "en": "Adventurer"
+    },
+    "魔物": {
+      "zh": "魔物",
+      "en": "Monster"
+    },
+    "怪物": {
+      "zh": "魔物",
+      "en": "Monster",
+      "note": "统一使用魔物而不是怪物"
+    },
+    "NPC": {
+      "zh": "NPC",
+      "en": "NPC"
+    },
+    "Boss": {
+      "zh": "Boss",
+      "en": "Boss"
+    },
+    "技能": {
+      "zh": "技能",
+      "en": "Skill"
+    },
+    "经验值": {
+      "zh": "经验值",
+      "en": "EXP"
+    },
+    "经验": {
+      "zh": "经验",
+      "en": "EXP"
+    },
+    "强化": {
+      "zh": "强化",
+      "en": "Enhancement"
+    },
+    "交易所": {
+      "zh": "交易所",
+      "en": "Exchange"
+    },
+    "交易行": {
+      "zh": "交易所",
+      "en": "Exchange",
+      "note": "统一使用交易所"
+    },
+    "商城": {
+      "zh": "商城",
+      "en": "Shop"
+    },
+    "商城|百货": {
+      "zh": "百货",
+      "en": "Department Store"
+    },
+    "副本": {
+      "zh": "副本",
+      "en": "Instance"
+    },
+    "战役": {
+      "zh": "战役",
+      "en": "Campaign"
+    },
+    "悬赏": {
+      "zh": "悬赏",
+      "en": "Bounty"
+    },
+    "成就": {
+      "zh": "成就",
+      "en": "Achievement"
+    },
+    "收藏": {
+      "zh": "收藏",
+      "en": "Collection"
+    },
+    "头像": {
+      "zh": "头像",
+      "en": "Avatar"
+    },
+    "头像框": {
+      "zh": "头像框",
+      "en": "Avatar Frame"
+    },
+    "正义值": {
+      "zh": "正义值",
+      "en": "Alignment"
+    },
+    "稀有度": {
+      "zh": "稀有度",
+      "en": "Rarity"
+    },
+    "绑定": {
+      "zh": "绑定",
+      "en": "Bound"
+    },
+    "全服通告": {
+      "zh": "全服通告",
+      "en": "Server Announcement"
+    },
+    "世界频道": {
+      "zh": "世界频道",
+      "en": "World Channel"
+    },
+    "系统频道": {
+      "zh": "系统频道",
+      "en": "System Channel"
+    },
+    "登录": {
+      "zh": "登录",
+      "en": "Login"
+    },
+    "登入": {
+      "zh": "登录",
+      "en": "Login",
+      "note": "统一使用登录"
+    },
+    "注册": {
+      "zh": "注册",
+      "en": "Register"
+    },
+    "创建角色": {
+      "zh": "创建角色",
+      "en": "Character Creation"
+    },
+    "洗点": {
+      "zh": "洗点",
+      "en": "Reset Stats"
+    },
+    "配点": {
+      "zh": "配点",
+      "en": "Stat Allocation"
+    },
+    "属性": {
+      "zh": "属性",
+      "en": "Stats"
+    },
+    "力量": {
+      "zh": "力量",
+      "en": "STR"
+    },
+    "敏捷": {
+      "zh": "敏捷",
+      "en": "DEX"
+    },
+    "智力": {
+      "zh": "智力",
+      "en": "INT"
+    },
+    "体质": {
+      "zh": "体质",
+      "en": "CON"
+    },
+    "精神": {
+      "zh": "精神",
+      "en": "WIS"
+    },
+    "魅力": {
+      "zh": "魅力",
+      "en": "CHA"
+    },
+    "物理防御": {
+      "zh": "物理防御",
+      "en": "AC"
+    },
+    "魔法防御": {
+      "zh": "魔法防御",
+      "en": "Magic RES",
+      "note": "使用Magic RES而不是MR"
+    },
+    "MR": {
+      "zh": "魔法防御",
+      "en": "Magic RES",
+      "note": "统一使用Magic RES"
+    },
+    "体力": {
+      "zh": "体力",
+      "en": "HP"
+    },
+    "最大魔力": {
+      "zh": "最大魔力",
+      "en": "Max MP"
+    },
+    "魔力恢复": {
+      "zh": "魔力恢复",
+      "en": "MP REGEN",
+      "note": "游戏内用语是MP REGEN"
+    },
+    "MPR": {
+      "zh": "魔力恢复",
+      "en": "MP REGEN",
+      "note": "统一使用MP REGEN"
+    },
+    "生命恢复": {
+      "zh": "生命恢复",
+      "en": "HP REGEN",
+      "note": "游戏内用语是HP REGEN"
+    },
+    "HPR": {
+      "zh": "生命恢复",
+      "en": "HP REGEN",
+      "note": "统一使用HP REGEN"
+    },
+    "额外魔伤": {
+      "zh": "额外魔伤",
+      "en": "Extra Magic DMG"
+    },
+    "魔法命中": {
+      "zh": "魔法命中",
+      "en": "Magic ACC"
+    },
+    "魔法穿透": {
+      "zh": "魔法穿透",
+      "en": "Magic PEN"
+    },
+    "物伤减免": {
+      "zh": "物伤减免",
+      "en": "PHYS DMG R"
+    },
+    "职业": {
+      "zh": "职业",
+      "en": "Class"
+    },
+    "骑士": {
+      "zh": "骑士",
+      "en": "Knight"
+    },
+    "精灵": {
+      "zh": "精灵",
+      "en": "Elf"
+    },
+    "法师": {
+      "zh": "法师",
+      "en": "Mage"
+    },
+    "王族": {
+      "zh": "王族",
+      "en": "Royal",
+      "note": "使用Royal而不是Prince"
+    },
+    "影骑士": {
+      "zh": "影骑士",
+      "en": "Dark Knight"
+    },
+    "变形": {
+      "zh": "变形",
+      "en": "Polymorph"
+    },
+    "变身": {
+      "zh": "变形",
+      "en": "Polymorph",
+      "note": "使用变形而不是变身"
+    },
+    "地图": {
+      "zh": "地图",
+      "en": "Map"
+    },
+    "主城": {
+      "zh": "主城",
+      "en": "Main City"
+    },
+    "传送到": {
+      "zh": "传送到",
+      "en": "Teleport to"
+    },
+    "刷新": {
+      "zh": "刷新",
+      "en": "Respawn"
+    },
+    "复活": {
+      "zh": "复活",
+      "en": "Resurrection"
+    },
+    "死亡": {
+      "zh": "死亡",
+      "en": "Death"
+    },
+    "伤害": {
+      "zh": "伤害",
+      "en": "Damage"
+    },
+    "治疗": {
+      "zh": "治疗",
+      "en": "Heal"
+    },
+    "Buff": {
+      "zh": "Buff",
+      "en": "Buff"
+    },
+    "Debuff": {
+      "zh": "Debuff",
+      "en": "Debuff"
+    },
+    "冷却": {
+      "zh": "冷却",
+      "en": "Cooldown"
+    },
+    "技能树": {
+      "zh": "技能树",
+      "en": "Skill Tree"
+    },
+    "觉醒": {
+      "zh": "觉醒",
+      "en": "Awakening"
+    },
+    "宠物": {
+      "zh": "宠物",
+      "en": "Pet"
+    },
+    "坐骑": {
+      "zh": "坐骑",
+      "en": "Mount"
+    },
+    "时装": {
+      "zh": "时装",
+      "en": "Costume"
+    },
+    "活动": {
+      "zh": "活动",
+      "en": "Event"
+    },
+    "福利": {
+      "zh": "福利",
+      "en": "Welfare"
+    },
+    "签到": {
+      "zh": "签到",
+      "en": "Check-in"
+    },
+    "活跃": {
+      "zh": "活跃",
+      "en": "Activity"
+    },
+    "回归": {
+      "zh": "回归",
+      "en": "Return"
+    },
+    "扫荡": {
+      "zh": "扫荡",
+      "en": "Sweep"
+    },
+    "自动战斗": {
+      "zh": "自动战斗",
+      "en": "Auto Battle"
+    },
+    "寻路": {
+      "zh": "寻路",
+      "en": "Pathfinding"
+    },
+    "制作": {
+      "zh": "制作",
+      "en": "Crafting"
+    },
+    "采集": {
+      "zh": "采集",
+      "en": "Gathering"
+    },
+    "钓鱼": {
+      "zh": "钓鱼",
+      "en": "Fishing"
+    },
+    "拍卖": {
+      "zh": "拍卖",
+      "en": "Auction"
+    },
+    "邮件": {
+      "zh": "邮件",
+      "en": "Mail"
+    },
+    "好友": {
+      "zh": "好友",
+      "en": "Friend"
+    },
+    "黑名单": {
+      "zh": "黑名单",
+      "en": "Block List"
+    },
+    "聊天": {
+      "zh": "聊天",
+      "en": "Chat"
+    },
+    "表情": {
+      "zh": "表情",
+      "en": "Emote"
+    },
+    "快捷栏": {
+      "zh": "快捷栏",
+      "en": "Quick Slot"
+    },
+    "背包": {
+      "zh": "背包",
+      "en": "Inventory"
+    },
+    "仓库": {
+      "zh": "仓库",
+      "en": "Warehouse"
+    },
+    "金币": {
+      "zh": "金币",
+      "en": "Gold"
+    },
+    "钻石": {
+      "zh": "钻石",
+      "en": "Diamond"
+    },
+    "铂金币": {
+      "zh": "铂金币",
+      "en": "Platinum"
+    },
+    "绑定金币": {
+      "zh": "绑定金币",
+      "en": "Bound Gold"
+    },
+    "礼包": {
+      "zh": "礼包",
+      "en": "Pack"
+    },
+    "限量": {
+      "zh": "限量",
+      "en": "Limited"
+    },
+    "永久": {
+      "zh": "永久",
+      "en": "Permanent"
+    },
+    "限时": {
+      "zh": "限时",
+      "en": "Limited Time"
+    },
+    "每日": {
+      "zh": "每日",
+      "en": "Daily"
+    },
+    "每周": {
+      "zh": "每周",
+      "en": "Weekly"
+    },
+    "每月": {
+      "zh": "每月",
+      "en": "Monthly"
+    },
+    "服务器": {
+      "zh": "服务器",
+      "en": "Server"
+    },
+    "服务器时间": {
+      "zh": "服务器时间",
+      "en": "Server Time"
+    },
+    "维护": {
+      "zh": "维护",
+      "en": "Maintenance"
+    },
+    "更新": {
+      "zh": "更新",
+      "en": "Update"
+    },
+    "补丁": {
+      "zh": "补丁",
+      "en": "Patch"
+    },
+    "版本": {
+      "zh": "版本",
+      "en": "Version"
+    },
+    "Bug": {
+      "zh": "问题",
+      "en": "Bug"
+    },
+    "bug": {
+      "zh": "问题",
+      "en": "Issue"
+    },
+    "优化": {
+      "zh": "优化",
+      "en": "Optimization"
+    },
+    "调整": {
+      "zh": "调整",
+      "en": "Adjustment"
+    },
+    "新增": {
+      "zh": "新增",
+      "en": "New"
+    },
+    "移除": {
+      "zh": "移除",
+      "en": "Removed"
+    },
+    "修复": {
+      "zh": "修复",
+      "en": "Fixed"
+    }
+  },
+  "phrases": {
+    "亲爱的冒险者们": {
+      "zh": "亲爱的冒险者们",
+      "en": "Dear Adventurers"
+    },
+    "感谢各位冒险者的支持": {
+      "zh": "感谢各位冒险者的支持",
+      "en": "Thank you for your support"
+    },
+    "详细的奖励请前往游戏内查看": {
+      "zh": "详细的奖励请前往游戏内查看",
+      "en": "Please check in-game for detailed rewards"
+    },
+    "详情可通过": {
+      "zh": "详情可通过",
+      "en": "Details can be viewed through"
+    },
+    "功能入口": {
+      "zh": "功能入口",
+      "en": "Access"
+    },
+    "任务前置要求": {
+      "zh": "任务前置要求",
+      "en": "Quest Prerequisites"
+    },
+    "任务奖励": {
+      "zh": "任务奖励",
+      "en": "Quest Rewards"
+    }
+  },
+  "formatting": {
+    "任务名称格式": "使用方括号，如：[新的归属]",
+    "道具名称格式": "道具名称后使用 - 分隔，如：挑战地监扫荡券 -",
+    "npc名称格式": "直接使用名称，不加括号",
+    "日期格式": "使用中文格式，如：2026年2月11日",
+    "时间格式": "使用24小时制，如：14点",
+    "数字格式": "使用阿拉伯数字，如：x1、x10、+1%"
+  },
+  "notes": {
+    "version": "2.0.0",
+    "last_updated": "2026-03-06",
+    "重要注意事项": [
+      "1. 调整内容表述必须完整",
+      "   - 必须写'从X调整为Y'，不能只写'调整为Y'",
+      "   - 新增属性：直接写'新增XX+Y'",
+      "   - 移除属性：写'移除XX+Y'",
+      "   - 示例：'将Extra Magic DMG+1、Max MP+15、MP REGEN+1调整为Extra Magic DMG+4、Magic RES+3、INT+3'",
+      "",
+      "2. 属性用语必须统一",
+      "   - 全部使用英文缩写：AC、Magic RES、STR、DEX、INT、CON、WIS、CHA、HP、Max MP、MP REGEN、HP REGEN等",
+      "   - 或者全部使用中文：物理防御、魔法防御、力量、敏捷、智力、体质、精神、魅力、体力、最大魔力、魔力恢复、生命恢复等",
+      "   - 不能中英文混用，如：AC+2、MR+5、敏捷+1（错误）",
+      "",
+      "3. 游戏内属性用语规范",
+      "   - MPR → MP REGEN（游戏内用语）",
+      "   - HPR → HP REGEN（游戏内用语）",
+      "   - MR → Magic RES（统一使用Magic RES）",
+      "   - Prince → Royal（王族职业名称）",
+      "",
+      "4. 避免突出某个职业",
+      "   - 亮点部分使用中性标题，如'平衡性调整'",
+      "   - 避免使用'XX职业将获得显著增强'、'大幅提升'等表述",
+      "   - 敏感调整（削弱）不写具体数值",
+      "",
+      "5. 内容完整性检查",
+      "   - 所有装备调整都要写出具体数值",
+      "   - 没有遗漏用户提供的任何调整内容",
+      "   - 没有重复内容（同一内容不要在多个章节重复）",
+      "   - 新增技能/功能如果在调整部分已详写，不要在新增内容重复",
+      "",
+      "6. 术语来源",
+      "   - 所有术语必须从 teon2-asset/Data/data/Glossary.jsonc 获取标准翻译",
+      "   - 优先使用游戏内用语而非通用翻译"
+    ]
+  }
+}
