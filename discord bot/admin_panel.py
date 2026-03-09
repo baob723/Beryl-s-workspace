@@ -17,6 +17,31 @@ from config import (
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
 
+# 设置时区为 UTC+8 (Asia/Shanghai)
+import pytz
+from datetime import datetime
+LOCAL_TZ = pytz.timezone('Asia/Shanghai')
+
+# 添加模板过滤器：转换 UTC 时间为本地时间
+@app.template_filter('localtime')
+def localtime_filter(value):
+    """将 UTC 时间转换为本地时间（UTC+8）"""
+    if value is None:
+        return '-'
+    try:
+        # 如果 value 是字符串，解析为 datetime
+        if isinstance(value, str):
+            # 尝试解析 ISO 格式时间
+            value = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        # 转换为本地时间
+        if value.tzinfo is None:
+            # 如果没有时区信息，假设是 UTC
+            value = pytz.utc.localize(value)
+        local_time = value.astimezone(LOCAL_TZ)
+        return local_time.strftime('%Y-%m-%d %H:%M:%S')
+    except Exception:
+        return str(value)
+
 # 初始化数据库
 db = Database()
 

@@ -645,15 +645,17 @@ class LevelCompleteView(View):
 
 class RewardClaimedView(View):
     """奖励已领取界面"""
-    def __init__(self, original_interaction=None):
+    def __init__(self, code, original_interaction=None):
         super().__init__(timeout=60)
+        self.code = code
         self.original_interaction = original_interaction
     
     @discord.ui.button(label="📋 Copy", style=discord.ButtonStyle.success)
     async def copy_code(self, interaction: discord.Interaction, button: Button):
-        """复制兑换码"""
+        """复制兑换码 - 显示代码供用户手动复制"""
         await interaction.response.send_message(
-            t(interaction, 'code_copied'),
+            f"**{t(interaction, 'your_code')}:**\n```\n{self.code}\n```\n"
+            f"💡 {t(interaction, 'code_copied')}",
             ephemeral=True
         )
     
@@ -685,10 +687,17 @@ def get_current_attempt_number(user_id, today):
     
     # 第一次挑战已完成且领取了奖励
     if first_attempt['state'] == STATE_COMPLETED and first_attempt['reward_code']:
-        if not second_attempt:
-            return 2  # 可以开始第二次挑战
-        else:
-            return 2 if second_attempt['state'] == STATE_NOT_STARTED else 2  # 第二次挑战已在进行中或已完成
+        # 检查是否有可用的额外挑战次数
+        extra_attempts = db.get_available_extra_attempts(user_id, today)
+        
+        if extra_attempts > 0:
+            if not second_attempt:
+                return 2  # 有额外次数，可以开始第二次挑战
+            elif second_attempt['state'] == STATE_NOT_STARTED:
+                return 2  # 第二次挑战已创建但未开始
+        
+        # 没有额外次数或第二次也已完成，返回1（表示第一次已完成，但不能再挑战）
+        return 1
     
     # 第一次挑战未完成或未领取奖励
     return 1
@@ -718,11 +727,16 @@ async def show_main_menu(interaction: discord.Interaction, use_extra_attempt=Fal
         )
         return
     
-    # 检查是否已完成当前挑战
+    # 检查是否已完成当前挑战（已领取奖励或已失败）
     if progress['state'] in [STATE_COMPLETED, STATE_FAILED_EASY, 
                               STATE_FAILED_MEDIUM, STATE_FAILED_HARD]:
-        # 如果是第一次挑战且已完成，检查是否有额外次数可以开始第二次
-        if attempt_number == 1 and progress['state'] == STATE_COMPLETED and progress.get('reward_code'):
+        # 如果已领取奖励（有reward_code）或是失败状态，显示结果
+        if progress.get('reward_code') or progress['state'] != STATE_COMPLETED:
+            await show_challenge_result(interaction, progress)
+            return
+        
+        # 如果是第一次挑战且已完成但未领取奖励，检查是否有额外次数可以开始第二次
+        if attempt_number == 1 and progress['state'] == STATE_COMPLETED:
             extra_attempts = db.get_available_extra_attempts(user_id, today)
             
             if extra_attempts > 0 and use_extra_attempt:
@@ -891,7 +905,7 @@ async def show_leaderboard(interaction: discord.Interaction):
     else:
         embed.set_footer(text=t(interaction, 'leaderboard_reset_note'))
     
-    await interaction.response.send_message(embed=embed, view=LeaderboardView(), ephemeral=True)
+    await interaction.response.send_message(embed=embed, view=LeaderboardView())  # 全部可见
 
 async def get_questions_for_player(discord_id, challenge_date, attempt_number=1):
     """根据刷新模式和挑战次数获取玩家题目"""
@@ -963,13 +977,13 @@ async def start_level(interaction: discord.Interaction, progress, difficulty, at
         DIFFICULTY_HARD: STATE_HARD_IN_PROGRESS
     }.get(difficulty)
     
-    db.update_progress(
-        user_id,
-        today,
-        attempt_number,
-        state=new_state,
-        **{f'{difficulty}_start_time': datetime.now().isoformat()}
-    )
+    # 更新进度状态和开始时间，同时保存题目ID以确保一致性
+    updates = {
+        'state': new_state,
+        f'{difficulty}_start_time': datetime.now().isoformat(),
+        f'{difficulty}_question_id': question['id']
+    }
+    db.update_progress(user_id, today, attempt_number, **updates)
     
     # 刷新进度
     progress = db.get_or_create_progress(
@@ -1199,6 +1213,22 @@ async def dispense_reward(interaction: discord.Interaction, progress, tier, is_c
     """派发奖励"""
     today = get_today_date()
     
+    # 检查用户是否已经领取过奖励
+    existing_code = progress.get('reward_code')
+    if existing_code:
+        # 已经领取过，显示之前的兑换码
+        embed = discord.Embed(
+            title=t(interaction, 'reward_claimed'),
+            description=f"{t(interaction, 'your_code')}:\n```\n{existing_code}\n```",
+            color=discord.Color.gold()
+        )
+        await interaction.response.send_message(
+            embed=embed, 
+            view=RewardClaimedView(existing_code, interaction), 
+            ephemeral=True
+        )
+        return
+    
     # 获取兑换码
     code = db.get_next_available_code(tier)
     
@@ -1218,12 +1248,13 @@ async def dispense_reward(interaction: discord.Interaction, progress, tier, is_c
         today
     )
     
-    # 从progress获取attempt_number并更新玩家进度
+    # 从progress获取attempt_number并更新玩家进度，标记挑战为已完成
     attempt_number = progress.get('attempt_number', 1)
     db.update_progress(
         str(interaction.user.id),
         today,
         attempt_number,
+        state=STATE_COMPLETED,
         reward_code=code,
         reward_tier=tier
     )
@@ -1264,52 +1295,60 @@ async def dispense_reward(interaction: discord.Interaction, progress, tier, is_c
     
     embed.set_footer(text="Use this code in-game before expiration")
     
-    await interaction.response.send_message(embed=embed, view=RewardClaimedView(interaction), ephemeral=True)
+    await interaction.response.send_message(embed=embed, view=RewardClaimedView(code, interaction), ephemeral=True)
 
 async def show_challenge_result(interaction: discord.Interaction, progress):
     """显示已完成挑战的结果"""
-    state = progress['state']
-    attempt_number = progress.get('attempt_number', 1)
-    attempt_text = t(interaction, 'first') if attempt_number == 1 else t(interaction, 'second_extra')
-    
-    if state == STATE_COMPLETED:
-        embed = discord.Embed(
-            title=f"🏆 {t(interaction, 'attempt_completed_title').format(attempt_text)}",
-            description=f"{t(interaction, 'attempt_completed_desc').format(attempt_text)}\n\n"
-                       f"✅ {t(interaction, 'easy')}: {format_time(progress.get('easy_completion_time', 0))}\n"
-                       f"✅ {t(interaction, 'medium')}: {format_time(progress.get('medium_completion_time', 0))}\n"
-                       f"✅ {t(interaction, 'hard')}: {format_time(progress.get('hard_completion_time', 0))}\n\n"
-                       f"⏱️ **{t(interaction, 'total_time')}:** {format_time(progress.get('total_time', 0))}",
-            color=discord.Color.gold()
-        )
+    try:
+        print(f"[DEBUG] show_challenge_result called, progress: {progress}")
+        state = progress.get('state', '')
+        attempt_number = progress.get('attempt_number', 1)
+        attempt_text = "First" if attempt_number == 1 else "Second"
         
-        if progress.get('reward_code'):
-            embed.add_field(
-                name=t(interaction, 'your_code'),
-                value=f"```\n{progress['reward_code']}\n```",
-                inline=False
+        if state == STATE_COMPLETED:
+            easy_time = progress.get('easy_completion_time', 0) or 0
+            medium_time = progress.get('medium_completion_time', 0) or 0
+            hard_time = progress.get('hard_completion_time', 0) or 0
+            total_time = progress.get('total_time', 0) or 0
+            
+            embed = discord.Embed(
+                title=f"🏆 {attempt_text} Challenge Completed!",
+                description=f"You have completed your {attempt_text} challenge for today!\n\n"
+                           f"✅ Easy: {format_time(easy_time)}\n"
+                           f"✅ Medium: {format_time(medium_time)}\n"
+                           f"✅ Hard: {format_time(hard_time)}\n\n"
+                           f"⏱️ **Total Time:** {format_time(total_time)}",
+                color=discord.Color.gold()
             )
-        
-        # 如果有额外次数且这是第一次完成，提示可以再次挑战
-        if attempt_number == 1:
-            today = get_today_date()
-            user_id = str(interaction.user.id)
-            extra_attempts = db.get_available_extra_attempts(user_id, today)
-            if extra_attempts > 0:
+            
+            reward_code = progress.get('reward_code')
+            if reward_code:
                 embed.add_field(
-                    name="🎁 额外挑战",
-                    value=f"你还有 {extra_attempts} 次额外挑战机会！\n使用 `/game` 开始第二次挑战（不同题目）",
+                    name="Your Redemption Code",
+                    value=f"```\n{reward_code}\n```",
                     inline=False
                 )
-    else:
-        embed = discord.Embed(
-            title=t(interaction, 'today_challenge'),
-            description=f"{attempt_text}挑战已结束。{t(interaction, 'already_attempted')}",
-            color=discord.Color.blue()
-        )
-    
-    embed.set_footer(text=f"📅 {t(interaction, 'challenge_reset_note')}")
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+        else:
+            embed = discord.Embed(
+                title="Today's Challenge",
+                description=f"{attempt_text} challenge has ended. Come back tomorrow!",
+                color=discord.Color.blue()
+            )
+        
+        embed.set_footer(text="📅 Leaderboard resets daily at 10:00 AM (UTC+8)")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        print("[DEBUG] show_challenge_result completed successfully")
+    except Exception as e:
+        print(f"[Error] show_challenge_result: {e}")
+        import traceback
+        traceback.print_exc()
+        try:
+            await interaction.followup.send(
+                f"Error: {str(e)[:100]}",
+                ephemeral=True
+            )
+        except:
+            pass
 
 # ========== Discord 命令 ==========
 
@@ -1322,6 +1361,13 @@ async def on_ready():
     # 设置 bot 活动状态
     activity = discord.Activity(type=discord.ActivityType.playing, name="Teon R Mini Game")
     await client.change_presence(activity=activity)
+    
+    # 启动定时任务调度器（后台线程）
+    import threading
+    from scheduler import run_scheduler
+    scheduler_thread = threading.Thread(target=run_scheduler, daemon=True)
+    scheduler_thread.start()
+    print("[Scheduler] 定时任务调度器已启动（后台线程）")
 
 @client.tree.command(name="game", description="Start or continue your Teon crossword challenge")
 async def game_command(interaction: discord.Interaction):
@@ -1350,7 +1396,7 @@ async def rules_command(interaction: discord.Interaction):
                    f"**{t(interaction, 'challenge_reset_note')}**",
         color=discord.Color.blue()
     )
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.response.send_message(embed=embed)  # 全部可见
 
 @client.tree.command(name="invite", description="Generate your referral code to invite friends")
 async def invite_command(interaction: discord.Interaction):
@@ -1384,7 +1430,7 @@ async def invite_command(interaction: discord.Interaction):
         color=discord.Color.blue()
     )
     
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.response.send_message(embed=embed)  # 全部可见
 
 @client.tree.command(name="join", description="Use a referral code to join")
 @app_commands.describe(code="The invite code from your friend")
@@ -1418,7 +1464,7 @@ async def join_command(interaction: discord.Interaction, code: str):
             color=discord.Color.green()
         )
     
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.response.send_message(embed=embed)  # 全部可见
 
 @client.tree.command(name="profile", description="View your profile and stats")
 async def profile_command(interaction: discord.Interaction):
@@ -1533,6 +1579,9 @@ async def admin_check(interaction: discord.Interaction) -> bool:
 @app_commands.check(admin_check)
 async def reset_all_command(interaction: discord.Interaction):
     """管理员命令：重置所有玩家进度"""
+    # 先延迟响应，避免超时
+    await interaction.response.defer(ephemeral=True)
+    
     try:
         db.reset_all_progress()
         embed = discord.Embed(
@@ -1545,14 +1594,14 @@ async def reset_all_command(interaction: discord.Interaction):
                        "Players can now start fresh challenges.",
             color=discord.Color.green()
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
     except Exception as e:
         embed = discord.Embed(
             title="❌ Error",
             description=f"Failed to reset: {str(e)}",
             color=discord.Color.red()
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
 @reset_all_command.error
 async def reset_all_error(interaction: discord.Interaction, error):

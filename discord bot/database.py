@@ -1,10 +1,15 @@
 import sqlite3
 import json
+import os
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from config import MAX_ATTEMPTS_PER_LEVEL, REFRESH_MODE_DAILY
 
-DB_PATH = Path(__file__).parent / 'data' / 'crossword.db'
+# 支持从环境变量配置数据库路径（本地测试用）
+if os.getenv('DATABASE_PATH'):
+    DB_PATH = Path(os.getenv('DATABASE_PATH'))
+else:
+    DB_PATH = Path(__file__).parent / 'data' / 'crossword.db'
 
 class Database:
     def __init__(self):
