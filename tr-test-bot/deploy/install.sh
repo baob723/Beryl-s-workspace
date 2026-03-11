@@ -63,7 +63,7 @@ else
     echo "[4/7] 从 Git 克隆代码..."
     cd /tmp
     git clone https://github.com/beryl007/Beryl-s-workspace.git teonr-temp
-    cp -r teonr-temp/teon-crossword-bot/* "$BOT_DIR/"
+    cp -r teonr-temp/tr-test-bot/* "$BOT_DIR/"
     rm -rf teonr-temp
 fi
 

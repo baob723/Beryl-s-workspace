@@ -73,6 +73,6 @@ echo.
 echo 重要提示：
 echo 1. 请将 trc_bot.env 中的配置值替换为实际值
 echo 2. 不要将真实的 trc_bot.env 上传到 GitHub
-echo 3. 将 discord bot 文件夹压缩后发给管理员
+echo 3. 将 discord_bot 文件夹压缩后发给管理员
 echo.
 pause

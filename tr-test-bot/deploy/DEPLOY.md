@@ -39,7 +39,7 @@ ssh user@your-server-ip "git clone https://github.com/beryl007/Beryl-s-workspace
 #### 3. 运行部署脚本
 
 ```bash
-cd /tmp/teon-crossword-bot  # 或 /tmp/teonr/teon-crossword-bot
+cd /tmp/tr-test-bot  # 或 /tmp/teonr/tr-test-bot
 sudo bash deploy/install.sh
 ```
 

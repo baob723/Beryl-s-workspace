@@ -70,7 +70,7 @@ A: sudo journalctl -u teonr-bot -f
 
 
 【目录结构说明】
-discord bot/
+discord_bot/
 ├── bot.py                 # Discord Bot 主程序（核心文件）
 ├── admin_panel.py         # 管理后台（Flask Web 应用）
 ├── database.py            # 数据库操作

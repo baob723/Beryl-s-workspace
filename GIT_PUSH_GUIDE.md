@@ -42,7 +42,7 @@ git remote add origin https://github.com/beryl007/Beryl-s-workspace.git
 
 确保两个文件夹都有 .gitignore 文件：
 - `tr-test-bot/.gitignore` （已创建）
-- `discord bot/.gitignore` （已创建）
+- `discord_bot/.gitignore` （已创建）
 
 ### 步骤 4：添加文件到 Git
 
@@ -50,8 +50,8 @@ git remote add origin https://github.com/beryl007/Beryl-s-workspace.git
 # 添加 tr-test-bot 文件夹
 git add tr-test-bot/
 
-# 添加 discord bot 文件夹
-git add "discord bot/"
+# 添加 discord_bot 文件夹
+git add discord_bot/
 
 # 检查状态（确保没有 env 文件被添加）
 git status
@@ -98,7 +98,7 @@ git push -u origin main
 
 访问 https://github.com/beryl007/Beryl-s-workspace 确认：
 - [ ] `tr-test-bot/` 文件夹存在
-- [ ] `discord bot/` 文件夹存在
+- [ ] `discord_bot/` 文件夹存在
 - [ ] 没有 env 文件被提交
 
 ---
@@ -126,7 +126,7 @@ git push
 ```powershell
 # 从 git 中移除（但保留本地文件）
 git rm --cached tr-test-bot/.env
-git rm --cached "discord bot/.env"
+git rm --cached discord_bot/.env
 git rm --cached tr-test-bot/trc_bot.env
 
 # 提交更改
@@ -143,7 +143,7 @@ git push
 - 使用端口 5001
 - 使用 guild 模式（快速同步）
 
-### discord bot/ （正式生产环境）
+### discord_bot/ （正式生产环境）
 - 不包含 env 文件（需要手动上传）
 - 使用端口 5000
 - 使用 global 模式
@@ -161,7 +161,7 @@ git push
 
 ## 服务器部署时
 
-管理员需要从 Git 拉取 `discord bot/` 文件夹，然后：
+管理员需要从 Git 拉取 `discord_bot/` 文件夹，然后：
 1. 创建 `trc_bot.env` 文件（从安全渠道获取）
 2. 安装依赖：`pip install -r requirements.txt`
 3. 启动服务：`python bot.py` 和 `python admin_panel.py`

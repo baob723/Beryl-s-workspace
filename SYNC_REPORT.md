@@ -2,7 +2,7 @@
 
 **生成时间**: 2026-03-04  
 **测试版**: `tr-test-bot/`  
-**正式版**: `discord bot/`
+**正式版**: `discord_bot/`
 
 ---
 
@@ -97,25 +97,25 @@
 cd ~/Beryl-s-workspace
 
 # 备份正式版
-cp -r "discord bot" "discord bot-backup-$(date +%Y%m%d)"
+cp -r discord_bot "discord_bot-backup-$(date +%Y%m%d)"
 
 # 同步文件（谨慎操作）
-cp tr-test-bot/bot.py "discord bot/bot.py"
-cp tr-test-bot/admin_panel.py "discord bot/admin_panel.py"
-cp tr-test-bot/database.py "discord bot/database.py"
-cp tr-test-bot/templates/daily/set.html "discord bot/templates/daily/set.html"
+cp tr-test-bot/bot.py discord_bot/bot.py
+cp tr-test-bot/admin_panel.py discord_bot/admin_panel.py
+cp tr-test-bot/database.py discord_bot/database.py
+cp tr-test-bot/templates/daily/set.html discord_bot/templates/daily/set.html
 
 # 提交
-git add "discord bot/"
+git add discord_bot/
 git commit -m "Sync bug fixes from tr-test-bot to production"
 git push origin main
 ```
 
 ### 方法 2：手动对比合并
 使用文件对比工具（如 WinMerge、VS Code Diff）逐行对比：
-1. `tr-test-bot/bot.py` vs `discord bot/bot.py`
-2. `tr-test-bot/admin_panel.py` vs `discord bot/admin_panel.py`
-3. `tr-test-bot/database.py` vs `discord bot/database.py`
+1. `tr-test-bot/bot.py` vs `discord_bot/bot.py`
+2. `tr-test-bot/admin_panel.py` vs `discord_bot/admin_panel.py`
+3. `tr-test-bot/database.py` vs `discord_bot/database.py`
 
 ---
 

@@ -119,7 +119,7 @@ Bot is ready!
       ↓
 确认无误后告知我
       ↓
-我协助更新到 discord bot/ 文件夹
+我协助更新到 discord_bot/ 文件夹
       ↓
 部署到服务器
 ```

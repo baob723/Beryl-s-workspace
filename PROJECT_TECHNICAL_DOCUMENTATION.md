@@ -15,7 +15,7 @@
 
 ```
 Beryl-s-workspace/
-├── discord bot/                    # 正式生产环境 Bot
+├── discord_bot/                    # 正式生产环境 Bot
 │   ├── bot.py                      # 主程序 - Discord Bot 逻辑
 │   ├── database.py                 # 数据库操作层
 │   ├── admin_panel.py              # Flask 管理后台
@@ -29,7 +29,7 @@ Beryl-s-workspace/
 │   ├── templates/                  # Admin 面板模板
 │   └── deploy/                     # 部署文档和配置
 ├── tr-test-bot/                    # 本地测试环境 Bot
-│   └── (与 discord bot 相同结构，独立配置)
+│   └── (与 discord_bot 相同结构，独立配置)
 └── PROJECT_TECHNICAL_DOCUMENTATION.md  # 本文档
 ```
 
@@ -174,7 +174,7 @@ if existing_code:
 
 ## 部署架构
 
-### 生产环境 (discord bot)
+### 生产环境 (discord_bot)
 - **Bot Token**: 使用正式 Bot Application
 - **Command Sync**: global 模式（1-2 小时生效）
 - **数据库**: 独立数据库文件
@@ -295,7 +295,7 @@ async def new_command(interaction: discord.Interaction):
 ## 联系方式
 
 - **GitHub**: https://github.com/beryl007/Beryl-s-workspace
-- **项目路径**: `discord bot/` (正式) / `tr-test-bot/` (测试)
+- **项目路径**: `discord_bot/` (正式) / `tr-test-bot/` (测试)
 
 ---
 
