@@ -1,0 +1,6 @@
+{
+  "mosaic_size": 8,
+  "mask_opacity": 0.85,
+  "background_id": "canyon",
+  "wrong_attempts_before_taunt": 3
+}
