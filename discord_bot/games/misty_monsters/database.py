@@ -288,6 +288,7 @@ class MistyDatabase:
 
     def get_tickets(self, discord_id: str, date_str: str) -> int:
         """获取玩家当日奖券数"""
+        self.conn.commit()  # 确保读到最新数据
         self.cursor.execute('''
             SELECT tickets FROM player_tickets WHERE discord_id = ? AND date = ?
         ''', (discord_id, date_str))
