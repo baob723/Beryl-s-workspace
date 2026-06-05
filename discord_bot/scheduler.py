@@ -15,6 +15,39 @@ from config import (
 )
 import pytz
 
+# Misty Monsters reset
+from datetime import timezone, timedelta
+CST = timezone(timedelta(hours=8))
+
+def misty_monsters_daily_reset():
+    """Teon R: Misty Monsters 每日重置（10:00 UTC+8）"""
+    from games.misty_monsters.database import MistyDatabase
+    from datetime import date, datetime
+    
+    db = MistyDatabase()
+    today = date.today().isoformat()
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    
+    # 1. 结算昨日排行榜第1名（只记录，不发奖，等玩家在/profile中领）
+    winner = db.get_yesterday_winner(yesterday)
+    if winner:
+        print(f"[Misty Monsters] Yesterday's #1: {winner['discord_username']} ({winner['discord_id']})")
+    
+    # 2. 清除旧的玩家进度（保留记录）
+    db.cursor.execute(
+        "DELETE FROM player_progress WHERE date < ?", (yesterday,)
+    )
+    db.cursor.execute(
+        "DELETE FROM daily_player_questions WHERE date < ?", (yesterday,)
+    )
+    db.cursor.execute(
+        "DELETE FROM share_records WHERE date < ?", (yesterday,)
+    )
+    
+    db.commit()
+    print(f"[Misty Monsters] Daily reset complete at {datetime.now(CST).strftime('%H:%M')} UTC+8")
+    db.close()
+
 def select_daily_questions():
     """选择每日题目（统一题目模式）"""
     db = Database()
@@ -109,6 +142,8 @@ def run_scheduler():
     if mode == REFRESH_MODE_DAILY:
         # 每日模式：每天10:00刷新
         schedule.every().day.at(f"{CHALLENGE_RESET_HOUR:02d}:{CHALLENGE_RESET_MINUTE:02d}").do(select_daily_questions)
+        # Misty Monsters 每日重置
+        schedule.every().day.at(f"{CHALLENGE_RESET_HOUR:02d}:{CHALLENGE_RESET_MINUTE:02d}").do(misty_monsters_daily_reset)
         print(f"Scheduler started (DAILY mode). Questions update at {CHALLENGE_RESET_HOUR:02d}:{CHALLENGE_RESET_MINUTE:02d} {TIMEZONE}")
     
     elif mode == REFRESH_MODE_RANDOM:

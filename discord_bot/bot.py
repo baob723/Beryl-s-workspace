@@ -6,6 +6,11 @@ import random
 import string
 from datetime import datetime, date
 from database import Database
+from games.misty_monsters.game_logic import (
+    MistyMonstersUI, handle_button_interaction, ShareJoinView,
+    today_str, yesterday_str, localize, get_db,
+    DIFFICULTIES, get_diff_label_short,
+)
 from config import (
     DISCORD_TOKEN, DISCORD_GUILD_ID, DISCORD_ADMIN_ROLE_ID, DISCORD_COMMAND_SYNC_MODE,
     MAX_ATTEMPTS_PER_LEVEL, HINTS_PER_LEVEL,
@@ -137,6 +142,9 @@ I18N = {
         'profile_today_challenge': '今日挑战',
         'profile_extra_available': '可用额外次数',
         'profile_invite_stats': '邀请统计',
+        'reward_earned': '获得奖励',
+        'game_paused': '⏸️ 游戏已暂停',
+        'game_paused_desc': '奖励已保存！你可以随时使用 `/game` 返回继续挑战。',
         'profile_total_invited': '总邀请数',
         'profile_success_joined': '成功加入',
     },
@@ -386,7 +394,7 @@ class CrosswordBot(discord.Client):
         self.tree = app_commands.CommandTree(self)
         
     async def setup_hook(self):
-        # 根据配置选择同步模式，避免命令重复
+        # 根据配置选择同步模式
         if DISCORD_COMMAND_SYNC_MODE == 'guild' and DISCORD_GUILD_ID:
             # 开发模式：仅同步到指定服务器（立即生效，适合测试）
             guild = discord.Object(id=DISCORD_GUILD_ID)
@@ -613,18 +621,18 @@ class GiveUpConfirmView(View):
         await interaction.response.edit_message(content="Keep going! 💪", view=None)
 
 class LevelCompleteView(View):
-    """关卡完成界面"""
+    """关卡完成界面 - 自动发放奖励后提供继续或退出选项"""
     def __init__(self, progress, completed_difficulty, original_interaction=None):
         super().__init__(timeout=60)
         self.progress = progress
         self.completed_difficulty = completed_difficulty
         self.original_interaction = original_interaction
         
-        # 如果已完成高难度，只显示领取按钮
+        # 如果已完成高难度，只显示结束游戏按钮
         if completed_difficulty == DIFFICULTY_HARD:
             self.continue_button.disabled = True
     
-    @discord.ui.button(label="🎮 Continue", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="🎮 继续挑战", style=discord.ButtonStyle.success)
     async def continue_button(self, interaction: discord.Interaction, button: Button):
         """继续下一关"""
         next_difficulty = {
@@ -636,12 +644,15 @@ class LevelCompleteView(View):
         if next_difficulty:
             await start_level(interaction, self.progress, next_difficulty, attempt_number)
     
-    @discord.ui.button(label="💰 Claim", style=discord.ButtonStyle.primary)
-    async def claim_button(self, interaction: discord.Interaction, button: Button):
-        """领取奖励并退出"""
-        tier = get_reward_tier_from_state(self.progress['state'])
-        if tier:
-            await dispense_reward(interaction, self.progress, tier)
+    @discord.ui.button(label="🏠 结束游戏", style=discord.ButtonStyle.primary)
+    async def end_game_button(self, interaction: discord.Interaction, button: Button):
+        """结束游戏（可随时使用 /game 返回继续）"""
+        embed = discord.Embed(
+            title=t(interaction, 'game_paused'),
+            description=t(interaction, 'game_paused_desc'),
+            color=discord.Color.blue()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
 class RewardClaimedView(View):
     """奖励已领取界面"""
@@ -704,127 +715,139 @@ def get_current_attempt_number(user_id, today):
 
 async def show_main_menu(interaction: discord.Interaction, use_extra_attempt=False, force_attempt=None):
     """显示主菜单"""
-    today = get_today_date()
-    user_id = str(interaction.user.id)
-    
-    # 确定当前挑战次数
-    if force_attempt:
-        attempt_number = force_attempt
-    else:
-        attempt_number = get_current_attempt_number(user_id, today)
-    
-    progress = db.get_or_create_progress(
-        user_id,
-        interaction.user.name,
-        today,
-        attempt_number
-    )
-    
-    if not progress:
-        await interaction.response.send_message(
-            t(interaction, 'error_init'),
-            ephemeral=True
+    try:
+        today = get_today_date()
+        user_id = str(interaction.user.id)
+        
+        # 确定当前挑战次数
+        if force_attempt:
+            attempt_number = force_attempt
+        else:
+            attempt_number = get_current_attempt_number(user_id, today)
+        
+        progress = db.get_or_create_progress(
+            user_id,
+            interaction.user.name,
+            today,
+            attempt_number
         )
-        return
-    
-    # 检查是否已完成当前挑战（已领取奖励或已失败）
-    if progress['state'] in [STATE_COMPLETED, STATE_FAILED_EASY, 
-                              STATE_FAILED_MEDIUM, STATE_FAILED_HARD]:
-        # 如果已领取奖励（有reward_code）或是失败状态，显示结果
-        if progress.get('reward_code') or progress['state'] != STATE_COMPLETED:
+        
+        if not progress:
+            await interaction.response.send_message(
+                t(interaction, 'error_init'),
+                ephemeral=True
+            )
+            return
+        
+        # 检查是否已完成当前挑战（已领取奖励或已失败）
+        if progress['state'] in [STATE_COMPLETED, STATE_FAILED_EASY, 
+                                  STATE_FAILED_MEDIUM, STATE_FAILED_HARD]:
+            # 如果已领取奖励（有reward_code）或是失败状态，显示结果
+            if progress.get('reward_code') or progress['state'] != STATE_COMPLETED:
+                await show_challenge_result(interaction, progress)
+                return
+            
+            # 如果是第一次挑战且已完成但未领取奖励，检查是否有额外次数可以开始第二次
+            if attempt_number == 1 and progress['state'] == STATE_COMPLETED:
+                extra_attempts = db.get_available_extra_attempts(user_id, today)
+                
+                if extra_attempts > 0 and use_extra_attempt:
+                    # 开始第二次挑战（扣除次数的逻辑在show_main_menu中处理）
+                    await show_main_menu(interaction, force_attempt=2)
+                    return
+                elif extra_attempts > 0 and not use_extra_attempt:
+                    # 显示使用额外次数的选项
+                    embed = discord.Embed(
+                        title=t(interaction, 'challenge_title'),
+                        description=f"🎉 **你有 {extra_attempts} 次额外挑战机会！**\n\n"
+                                   f"你已完成第一次挑战并领取奖励。是否使用额外机会进行第二次挑战？\n\n"
+                                   f"*注意：第二次挑战将使用不同的题目*",
+                        color=discord.Color.gold()
+                    )
+                    
+                    view = View(timeout=60)
+                    
+                    extra_btn = Button(label="🎮 开始第二次挑战", style=discord.ButtonStyle.success)
+                    async def extra_callback(btn_interaction):
+                        await show_main_menu(btn_interaction, use_extra_attempt=True)
+                    extra_btn.callback = extra_callback
+                    view.add_item(extra_btn)
+                    
+                    view.add_item(Button(label="📊 排行榜", style=discord.ButtonStyle.secondary))
+                    
+                    await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+                    return
+            
+            # 已结束且无额外次数或第二次也已完成，显示结果
             await show_challenge_result(interaction, progress)
             return
         
-        # 如果是第一次挑战且已完成但未领取奖励，检查是否有额外次数可以开始第二次
-        if attempt_number == 1 and progress['state'] == STATE_COMPLETED:
-            extra_attempts = db.get_available_extra_attempts(user_id, today)
-            
-            if extra_attempts > 0 and use_extra_attempt:
-                # 开始第二次挑战（扣除次数的逻辑在show_main_menu中处理）
-                await show_main_menu(interaction, force_attempt=2)
-                return
-            elif extra_attempts > 0 and not use_extra_attempt:
-                # 显示使用额外次数的选项
-                embed = discord.Embed(
-                    title=t(interaction, 'challenge_title'),
-                    description=f"🎉 **你有 {extra_attempts} 次额外挑战机会！**\n\n"
-                               f"你已完成第一次挑战并领取奖励。是否使用额外机会进行第二次挑战？\n\n"
-                               f"*注意：第二次挑战将使用不同的题目*",
-                    color=discord.Color.gold()
-                )
-                
-                view = View(timeout=60)
-                
-                extra_btn = Button(label="🎮 开始第二次挑战", style=discord.ButtonStyle.success)
-                async def extra_callback(btn_interaction):
-                    await show_main_menu(btn_interaction, use_extra_attempt=True)
-                extra_btn.callback = extra_callback
-                view.add_item(extra_btn)
-                
-                view.add_item(Button(label="📊 排行榜", style=discord.ButtonStyle.secondary))
-                
-                await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-                return
+        # 检查是否正在进行中
+        if progress['state'] != STATE_NOT_STARTED:
+            # 恢复进度
+            await resume_challenge(interaction, progress)
+            return
         
-        # 已结束且无额外次数或第二次也已完成，显示结果
-        await show_challenge_result(interaction, progress)
-        return
-    
-    # 检查是否正在进行中
-    if progress['state'] != STATE_NOT_STARTED:
-        # 恢复进度
-        await resume_challenge(interaction, progress)
-        return
-    
-    # 获取额外挑战次数
-    extra_attempts = db.get_available_extra_attempts(user_id, today)
-    
-    # 如果是第二次挑战，扣除一次额外次数
-    if attempt_number == 2 and extra_attempts > 0:
-        db.use_extra_attempt(user_id, today)
-        extra_attempts -= 1
-    
-    # 构建描述文本
-    attempt_text = t(interaction, 'first_attempt') if attempt_number == 1 else t(interaction, 'second_attempt')
-    extra_text = f"\n🎁 {t(interaction, 'available_extra')}: {extra_attempts}" if extra_attempts > 0 else ""
-    
-    embed = discord.Embed(
-        title=t(interaction, 'challenge_title'),
-        description=f"📋 **{t(interaction, 'today')} {attempt_text}**{extra_text}\n\n"
-                   f"{t(interaction, 'level_progression')}\n\n"
-                   f"**{t(interaction, 'rules')}:**\n"
-                   f"• {t(interaction, 'rule_1')}\n"
-                   f"• {t(interaction, 'rule_2')}\n"
-                   f"• {t(interaction, 'rule_3')}",
-        color=discord.Color.gold()
-    )
-    
-    view = View(timeout=60)
-    
-    # 开始按钮
-    start_btn = Button(label=t(interaction, 'start_challenge'), style=discord.ButtonStyle.success)
-    async def start_callback(btn_interaction):
-        await start_level(btn_interaction, progress, DIFFICULTY_EASY, attempt_number)
-    start_btn.callback = start_callback
-    view.add_item(start_btn)
-    
-    # 查看奖励按钮
-    reward_btn = Button(label=t(interaction, 'view_rewards'), style=discord.ButtonStyle.primary)
-    async def reward_callback(btn_interaction):
-        await show_reward_preview(btn_interaction)
-    reward_btn.callback = reward_callback
-    view.add_item(reward_btn)
-    
-    # 排行榜按钮
-    leaderboard_btn = Button(label=t(interaction, 'leaderboard'), style=discord.ButtonStyle.secondary)
-    async def leaderboard_callback(btn_interaction):
-        await show_leaderboard(btn_interaction)
-    leaderboard_btn.callback = leaderboard_callback
-    view.add_item(leaderboard_btn)
-    
-    embed.set_footer(text=f"📅 {t(interaction, 'challenge_reset_note')}")
-    
-    await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        # 获取额外挑战次数
+        extra_attempts = db.get_available_extra_attempts(user_id, today)
+        
+        # 如果是第二次挑战，扣除一次额外次数
+        if attempt_number == 2 and extra_attempts > 0:
+            db.use_extra_attempt(user_id, today)
+            extra_attempts -= 1
+        
+        # 构建描述文本
+        attempt_text = t(interaction, 'first_attempt') if attempt_number == 1 else t(interaction, 'second_attempt')
+        extra_text = f"\n🎁 {t(interaction, 'available_extra')}: {extra_attempts}" if extra_attempts > 0 else ""
+        
+        embed = discord.Embed(
+            title=t(interaction, 'challenge_title'),
+            description=f"📋 **{t(interaction, 'today')} {attempt_text}**{extra_text}\n\n"
+                       f"{t(interaction, 'level_progression')}\n\n"
+                       f"**{t(interaction, 'rules')}:**\n"
+                       f"• {t(interaction, 'rule_1')}\n"
+                       f"• {t(interaction, 'rule_2')}\n"
+                       f"• {t(interaction, 'rule_3')}",
+            color=discord.Color.gold()
+        )
+        
+        view = View(timeout=60)
+        
+        # 开始按钮
+        start_btn = Button(label=t(interaction, 'start_challenge'), style=discord.ButtonStyle.success)
+        async def start_callback(btn_interaction):
+            await start_level(btn_interaction, progress, DIFFICULTY_EASY, attempt_number)
+        start_btn.callback = start_callback
+        view.add_item(start_btn)
+        
+        # 查看奖励按钮
+        reward_btn = Button(label=t(interaction, 'view_rewards'), style=discord.ButtonStyle.primary)
+        async def reward_callback(btn_interaction):
+            await show_reward_preview(btn_interaction)
+        reward_btn.callback = reward_callback
+        view.add_item(reward_btn)
+        
+        # 排行榜按钮
+        leaderboard_btn = Button(label=t(interaction, 'leaderboard'), style=discord.ButtonStyle.secondary)
+        async def leaderboard_callback(btn_interaction):
+            await show_leaderboard(btn_interaction)
+        leaderboard_btn.callback = leaderboard_callback
+        view.add_item(leaderboard_btn)
+        
+        embed.set_footer(text=f"📅 {t(interaction, 'challenge_reset_note')}")
+        
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+    except Exception as e:
+        print(f"[Error] show_main_menu: {e}")
+        import traceback
+        traceback.print_exc()
+        try:
+            await interaction.followup.send(
+                f"Error in main menu: {str(e)[:100]}",
+                ephemeral=True
+            )
+        except Exception as e2:
+            print(f"[Error] Failed to send error message: {e2}")
 
 async def show_reward_preview(interaction: discord.Interaction):
     """显示奖励预览"""
@@ -985,7 +1008,7 @@ async def start_level(interaction: discord.Interaction, progress, difficulty, at
     }
     db.update_progress(user_id, today, attempt_number, **updates)
     
-    # 刷新进度
+    # 刷新进度（但保持使用当前的question对象）
     progress = db.get_or_create_progress(
         user_id,
         interaction.user.name,
@@ -993,7 +1016,7 @@ async def start_level(interaction: discord.Interaction, progress, difficulty, at
         attempt_number
     )
     
-    # 创建游戏界面
+    # 创建游戏界面（使用传入的question确保一致性）
     view = GameView(progress, question, difficulty, interaction)
     
     attempts_left = MAX_ATTEMPTS_PER_LEVEL - progress.get(f'{difficulty}_wrong_attempts', 0)
@@ -1130,8 +1153,11 @@ async def check_answer(interaction: discord.Interaction, progress, question, dif
             await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
 async def show_level_complete(interaction: discord.Interaction, progress, difficulty):
-    """显示关卡完成界面"""
+    """显示关卡完成界面 - 完成时立即发放该级别奖励"""
     today = get_today_date()
+    user_id = str(interaction.user.id)
+    username = interaction.user.name
+    attempt_number = progress.get('attempt_number', 1)
     question_id = progress[f'{difficulty}_question_id']
     question = db.get_question(question_id)
     
@@ -1139,6 +1165,28 @@ async def show_level_complete(interaction: discord.Interaction, progress, diffic
     wrong_attempts = progress.get(f'{difficulty}_wrong_attempts', 0)
     
     difficulty_index = ['easy', 'medium', 'hard'].index(difficulty)
+    
+    # 确定当前级别的奖励等级
+    tier_map = {
+        DIFFICULTY_EASY: TIER_BRONZE,
+        DIFFICULTY_MEDIUM: TIER_SILVER,
+        DIFFICULTY_HARD: TIER_GOLD
+    }
+    current_tier = tier_map.get(difficulty)
+    
+    # 检查是否已发放过该级别奖励
+    level_codes = db.get_level_reward_codes(user_id, today, attempt_number)
+    current_code = level_codes.get(difficulty)
+    
+    # 如果还没有发放该级别奖励，立即发放
+    if not current_code and current_tier:
+        code = db.get_next_available_code(current_tier)
+        if code:
+            # 派发兑换码
+            db.dispense_code(code, user_id, username, today)
+            # 记录到对应级别字段
+            db.set_level_reward_code(user_id, today, attempt_number, difficulty, code)
+            current_code = code
     
     embed = discord.Embed(
         title=f"✅ {t(interaction, 'level')} {difficulty_index + 1} {t(interaction, 'level_completed')}!",
@@ -1148,12 +1196,16 @@ async def show_level_complete(interaction: discord.Interaction, progress, diffic
         color=discord.Color.green()
     )
     
-    # 显示当前可获得的奖励
-    current_tier = get_reward_tier_from_state(progress['state'])
-    if current_tier:
+    # 显示刚获得的奖励
+    if current_code and current_tier:
+        tier_names = {
+            TIER_BRONZE: t(interaction, 'reward_bronze'),
+            TIER_SILVER: t(interaction, 'reward_silver'),
+            TIER_GOLD: t(interaction, 'reward_gold')
+        }
         embed.add_field(
-            name=f"🎁 {t(interaction, 'reward_available')}: {current_tier.upper()}",
-            value=t(interaction, 'claim_now'),
+            name=f"🎁 {t(interaction, 'reward_earned')}: {tier_names.get(current_tier, current_tier.upper())}",
+            value=f"```{current_code}```",
             inline=False
         )
     
@@ -1369,172 +1421,302 @@ async def on_ready():
     scheduler_thread.start()
     print("[Scheduler] 定时任务调度器已启动（后台线程）")
 
-@client.tree.command(name="game", description="Start or continue your Teon crossword challenge")
+# ── Teon R: Misty Monsters 按钮交互处理器 ──
+@client.event
+async def on_interaction(interaction: discord.Interaction):
+    """拦截 mm_ 开头的按钮交互"""
+    if interaction.type == discord.InteractionType.component:
+        custom_id = interaction.data.get("custom_id", "")
+        if custom_id and custom_id.startswith("mm_"):
+            await handle_button_interaction(interaction, client)
+            return
+
+
+@client.tree.command(name="game", description="Start playing Teon R: Misty Monsters")
 async def game_command(interaction: discord.Interaction):
-    """Teon游戏主命令"""
-    await show_main_menu(interaction)
+    """Teon R: Misty Monsters 游戏主命令"""
+    try:
+        ui = MistyMonstersUI(client)
+        if interaction.response.is_done():
+            await interaction.followup.send("⏳ 正在加载...", ephemeral=True)
+        await ui.show_challenge(interaction)
+    except Exception as e:
+        import traceback
+        tb = traceback.format_exc()
+        print(f"[ERROR] /game command failed: {e}\n{tb}")
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(f"❌ 出错了: {e}", ephemeral=True)
+            else:
+                await interaction.response.send_message(f"❌ 出错了: {e}", ephemeral=True)
+        except:
+            pass
 
 @client.tree.command(name="leaderboard", description="View today's leaderboard")
 async def leaderboard_command(interaction: discord.Interaction):
-    """排行榜命令"""
-    await show_leaderboard(interaction)
+    """排行榜 - Misty Monsters"""
+    locale = str(interaction.locale)
+    today = today_str()
+    db = get_db()
+    leaderboard = db.get_today_leaderboard(today)
+
+    # 公共消息固定显示英文
+    embed = discord.Embed(
+        title="🏆 Today's Leaderboard",
+        description="Players who completed all 3 levels today (sorted by total time)\nReset: Daily 10:00 (UTC+8)",
+        color=0xf0d060,
+    )
+
+    if not leaderboard:
+        embed.add_field(
+            name="No data yet",
+            value="No one has completed all 3 levels yet. Use `/game` to start!",
+            inline=False,
+        )
+    else:
+        for i, entry in enumerate(leaderboard[:10]):
+            total_min = int(entry["total_time"] // 60)
+            total_sec = int(entry["total_time"] % 60)
+            medal = ["🥇", "🥈", "🥉"][i] if i < 3 else f"{i+1}."
+            name = entry.get("discord_username", "Unknown")[:20]
+            embed.add_field(
+                name=f"{medal} {name}",
+                value=f"Total: {total_min}m {total_sec}s",
+                inline=False,
+            )
+
+    await interaction.response.send_message(embed=embed)
 
 @client.tree.command(name="rules", description="View game rules")
 async def rules_command(interaction: discord.Interaction):
-    """规则说明命令"""
+    """规则说明 - Misty Monsters"""
+    locale = str(interaction.locale)
     embed = discord.Embed(
-        title=t(interaction, 'how_to_play'),
-        description=f"**{t(interaction, 'challenge_title')} {t(interaction, 'rules')}:**\n\n"
-                   f"1. **{t(interaction, 'daily_challenge')}:** {t(interaction, 'daily_challenge_desc')}\n"
-                   f"2. **{t(interaction, 'three_levels')}**\n"
-                   f"3. **{t(interaction, 'attempts')}**\n"
-                   f"4. **{t(interaction, 'rewards')}:**\n"
-                   f"   • {t(interaction, 'reward_bronze')}\n"
-                   f"   • {t(interaction, 'reward_silver')}\n"
-                   f"   • {t(interaction, 'reward_gold')}\n"
-                   f"5. **{t(interaction, 'strategy')}**\n\n"
-                   f"**{t(interaction, 'challenge_reset_note')}**",
-        color=discord.Color.blue()
+        title=localize(locale, "📜 Teon R: Misty Monsters 规则", "📜 Teon R: Misty Monsters 規則", "📜 Teon R: Misty Monsters Rules"),
+        description=localize(locale, 
+            "**猜图游戏：看处理后的图片猜怪物名字！**\n\n"
+            "━━━━━━━━━━━━━━━━\n"
+            "**🎮 基本玩法**\n"
+            "• 每天 1 次挑战，三档难度依次通关\n"
+            "• 容易 → 中等 → 困难，不可跳过\n"
+            "• 进度当日保留，随时可用 `/game` 继续\n\n"
+            "**📊 三档难度**\n"
+            "🔮 **容易** — 图片 + 马赛克 → 奖励 1 张抽奖券\n"
+            "🌑 **中等** — 剪影 + 马赛克 → 奖励 2 张抽奖券\n"
+            "💀 **困难** — 剪影 + 马赛克 + 半幅遮罩 → 奖励 3 张抽奖券\n\n"
+            "**🎭 困难特殊机制**\n"
+            "• 可消耗 1 张抽奖券移动遮罩位置（左→右 或 上→下）\n"
+            "• 复位不收费，但只能使用 1 次\n\n"
+            "**💡 提示**\n"
+            "• 答错 3 次后自动显示首字母提示 + 随机幽默嘲讽\n"
+            "• 答错次数不限，尽情尝试吧！\n\n"
+            "**🎟️ 抽奖系统**\n"
+            "• 通关获取抽奖券，随时可抽奖\n"
+            "• 抽到奖励即时到账（物品名称+兑换码）\n"
+            "• 支持批量/单次抽奖\n\n"
+            "**📤 分享**\n"
+            "• 通关后可分享到当前服务器\n"
+            "• 分享者和被分享者各得 1 张抽奖券\n"
+            "• *仅当前服务器有效*\n\n"
+            "**🏆 排行榜**\n"
+            "• 按当日总用时排名\n"
+            "• 每日第1名额外获得 1 张抽奖券\n"
+            "• 还可提交自定义嘲讽 → 审核通过后出现在随机嘲讽中！\n\n"
+            "**⏰ 重置时间**\n"
+            "• 每日 **10:00 (UTC+8)** 重置：\n"
+            "  - 抽奖券归零\n"
+            "  - 挑战进度重置\n"
+            "  - 排行榜结算\n"
+            "• 昨日第1名可在重置后首次登录时领取奖励 + 提交嘲讽\n\n"
+            "━━━━━━━━━━━━━━━━\n"
+            "🎮 使用 `/game` 开始挑战！",
+            "**猜圖遊戲：看處理後的圖片猜怪物名字！**\n\n"
+            "━━━━━━━━━━━━━━━━\n"
+            "**🎮 基本玩法**\n"
+            "• 每天 1 次挑戰，三檔難度依次通關\n"
+            "• 容易 → 中等 → 困難，不可跳過\n"
+            "• 進度當日保留，隨時可用 `/game` 繼續\n\n"
+            "**📊 三檔難度**\n"
+            "🔮 **容易** — 圖片 + 馬賽克 → 獎勵 1 張抽獎券\n"
+            "🌑 **中等** — 剪影 + 馬賽克 → 獎勵 2 張抽獎券\n"
+            "💀 **困難** — 剪影 + 馬賽克 + 半幅遮罩 → 獎勵 3 張抽獎券\n\n"
+            "**🎭 困難特殊機制**\n"
+            "• 可消耗 1 張抽獎券移動遮罩位置（左→右 或 上→下）\n"
+            "• 復位不收費，但只能使用 1 次\n\n"
+            "**💡 提示**\n"
+            "• 答錯 3 次後自動顯示首字母提示 + 隨機幽默嘲諷\n"
+            "• 答錯次數不限，盡情嘗試吧！\n\n"
+            "**🎟️ 抽獎系統**\n"
+            "• 通關獲取抽獎券，隨時可抽獎\n"
+            "• 抽到獎勵即時到賬（物品名稱+兌換碼）\n"
+            "• 支持批量/單次抽獎\n\n"
+            "**📤 分享**\n"
+            "• 通關後可分享到當前服務器\n"
+            "• 分享者和被分享者各得 1 張抽獎券\n"
+            "• *僅當前服務器有效*\n\n"
+            "**🏆 排行榜**\n"
+            "• 按當日總用時排名\n"
+            "• 每日第1名額外獲得 1 張抽獎券\n"
+            "• 還可提交自定義嘲諷 → 審核通過後出現在隨機嘲諷中！\n\n"
+            "**⏰ 重置時間**\n"
+            "• 每日 **10:00 (UTC+8)** 重置：\n"
+            "  - 抽獎券歸零\n"
+            "  - 挑戰進度重置\n"
+            "  - 排行榜結算\n"
+            "• 昨日第1名可在重置後首次登錄時領取獎勵 + 提交嘲諷\n\n"
+            "━━━━━━━━━━━━━━━━\n"
+            "🎮 使用 `/game` 開始挑戰！",
+            "**Guess the monster from processed images!**\n\n"
+            "━━━━━━━━━━━━━━━━\n"
+            "**🎮 Gameplay**\n"
+            "• 1 challenge per day, 3 difficulty levels in order\n"
+            "• Easy → Medium → Hard, cannot skip\n"
+            "• Progress saved, continue anytime with `/game`\n\n"
+            "**📊 Difficulty Levels**\n"
+            "🔮 **Easy** — Image + Mosaic → 1 Ticket\n"
+            "🌑 **Medium** — Silhouette + Mosaic → 2 Tickets\n"
+            "💀 **Hard** — Silhouette + Mosaic + Half Mask → 3 Tickets\n\n"
+            "**🎭 Hard Special**\n"
+            "• Spend 1 ticket to move mask (left↔right or top↔bottom)\n"
+            "• Reset is free, but only usable once\n\n"
+            "**💡 Hints**\n"
+            "• Auto-show first letter + random humorous taunt after 3 wrong guesses\n"
+            "• Unlimited attempts, keep trying!\n\n"
+            "**🎟️ Lottery**\n"
+            "• Earn tickets from levels, draw anytime\n"
+            "• Instant rewards (item name + redemption code)\n"
+            "• Batch/single draw supported\n\n"
+            "**📤 Share**\n"
+            "• Share to current server after clearing a level\n"
+            "• Both sharer and joiner get 1 ticket\n"
+            "• *Only valid in current server*\n\n"
+            "**🏆 Leaderboard**\n"
+            "• Ranked by total completion time\n"
+            "• Daily #1 gets 1 bonus ticket\n"
+            "• And can submit a custom taunt → appears in random taunts after review!\n\n"
+            "**⏰ Reset Time**\n"
+            "• Daily **10:00 (UTC+8)**:\n"
+            "  - Tickets reset to 0\n"
+            "  - Challenge resets\n"
+            "  - Leaderboard settles\n"
+            "• Yesterday's #1 gets reward on first login\n\n"
+            "━━━━━━━━━━━━━━━━\n"
+            "🎮 Use `/game` to start!"),
+        color=0xc8a87c,
     )
-    await interaction.response.send_message(embed=embed)  # 全部可见
-
-@client.tree.command(name="invite", description="Generate your referral code to invite friends")
-async def invite_command(interaction: discord.Interaction):
-    """邀请命令"""
-    user_id = str(interaction.user.id)
-    today = get_today_date()
-    
-    # 创建今日邀请码（每日可生成一次新的）
-    invite_code = db.create_daily_invite_code(user_id, today)
-    
-    # 获取邀请统计
-    stats = db.get_user_invites(user_id)
-    
-    # 获取今日已使用的邀请码数量
-    today_used = db.get_today_completed_invites(user_id, today)
-    
-    embed = discord.Embed(
-        title=t(interaction, 'invite_title'),
-        description=f"{t(interaction, 'invite_share')}!\n\n"
-                   f"**{t(interaction, 'invite_code_today')}:** `{invite_code}`\n\n"
-                   f"**{t(interaction, 'invite_how_to_use_title')}:**\n"
-                   f"1. {t(interaction, 'invite_step1')}\n"
-                   f"2. {t(interaction, 'invite_step2')}\n\n"
-                   f"**{t(interaction, 'invite_rewards_title')}:**\n"
-                   f"• {t(interaction, 'invite_reward_desc')}\n\n"
-                   f"**{t(interaction, 'invite_stats_title')}:**\n"
-                   f"• {t(interaction, 'invite_total_completed')}: {stats['completed_invites']}\n"
-                   f"• {t(interaction, 'invite_today_used')}: {today_used}\n"
-                   f"• {t(interaction, 'invite_extra_earned')}: {stats['completed_invites']}\n\n"
-                   f"*{t(interaction, 'invite_note')}*",
-        color=discord.Color.blue()
-    )
-    
-    await interaction.response.send_message(embed=embed)  # 全部可见
-
-@client.tree.command(name="join", description="Use a referral code to join")
-@app_commands.describe(code="The invite code from your friend")
-async def join_command(interaction: discord.Interaction, code: str):
-    """使用邀请码加入"""
-    user_id = str(interaction.user.id)
-    today = get_today_date()
-    
-    # 完成邀请
-    success, result = db.complete_referral(code.upper(), user_id, today)
-    
-    if not success:
-        error_messages = {
-            'already_invited_today': '❌ You have already used an invite code today!',
-            'invalid_code_or_expired': '❌ Invalid or expired invite code!',
-            'self_invite': '❌ You cannot use your own invite code!',
-            'already_used_by_you': '❌ You have already used this invite code!',
-            'code_used_today': '❌ This invite code has already been used today!',
-            'not_new_player': '❌ Only new players can use invite codes! You have already started a challenge or used an invite code before.'
-        }
-        embed = discord.Embed(
-            title="❌ Error",
-            description=error_messages.get(result, 'Unknown error'),
-            color=discord.Color.red()
-        )
-    else:
-        embed = discord.Embed(
-            title="✅ Success!",
-            description=f"You have successfully joined using invite code `{code.upper()}`!\n\n"
-                       f"🎁 Your friend has received +1 extra challenge attempt!",
-            color=discord.Color.green()
-        )
-    
-    await interaction.response.send_message(embed=embed)  # 全部可见
+    await interaction.response.send_message(embed=embed, ephemeral=True)
 
 @client.tree.command(name="profile", description="View your profile and stats")
 async def profile_command(interaction: discord.Interaction):
-    """个人资料命令"""
+    """个人资料 - Misty Monsters"""
+    locale = str(interaction.locale)
     user_id = str(interaction.user.id)
-    today = get_today_date()
-    
-    # 获取邀请统计
-    stats = db.get_user_invites(user_id)
-    
-    # 获取额外挑战次数
-    extra_attempts = db.get_available_extra_attempts(user_id, today)
-    
-    # 获取第一次挑战状态
-    first_progress = db.get_or_create_progress(user_id, interaction.user.name, today, 1)
-    first_status = t(interaction, 'profile_not_started')
-    if first_progress:
-        if first_progress['state'] == STATE_COMPLETED:
-            first_status = t(interaction, 'profile_completed') if first_progress.get('reward_code') else t(interaction, 'profile_pending')
-        elif first_progress['state'] == STATE_NOT_STARTED:
-            first_status = t(interaction, 'profile_not_started')
-        elif 'FAILED' in first_progress['state']:
-            first_status = t(interaction, 'profile_failed')
-        else:
-            first_status = t(interaction, 'profile_in_progress')
-    
-    # 获取第二次挑战状态（如果有）
-    second_progress = None
-    second_status = t(interaction, 'profile_not_started')
-    if first_progress and first_progress.get('reward_code'):
-        db.cursor.execute('''
-            SELECT state, reward_code FROM player_progress 
-            WHERE discord_id = ? AND challenge_date = ? AND attempt_number = 2
-        ''', (user_id, today))
-        row = db.cursor.fetchone()
-        if row:
-            second_progress = dict(row)
-            if second_progress['state'] == STATE_COMPLETED:
-                second_status = t(interaction, 'profile_completed')
-            elif second_progress['state'] == STATE_NOT_STARTED:
-                second_status = f"{t(interaction, 'profile_not_started')} ({t(interaction, 'available_extra')})"
-            elif 'FAILED' in second_progress['state']:
-                second_status = t(interaction, 'profile_failed')
-            else:
-                second_status = t(interaction, 'profile_in_progress')
-    
+    today = today_str()
+
+    db = get_db()
+    progress = db.get_or_create_progress(user_id, today, str(interaction.user))
+    tickets = db.get_tickets(user_id, today)
+
     embed = discord.Embed(
-        title=t(interaction, 'profile_title', interaction.user.name),
-        color=discord.Color.blue()
+        title=localize(locale,
+            f"👤 {interaction.user.name} 的个人资料",
+            f"👤 {interaction.user.name} 的個人資料",
+            f"👤 {interaction.user.name}'s Profile"),
+        color=0xc8a87c,
     )
 
-    challenge_text = f"**{t(interaction, 'profile_first_attempt')}:** {first_status}"
-    if second_progress or (first_progress and first_progress.get('reward_code')):
-        challenge_text += f"\n**{t(interaction, 'profile_second_attempt')}:** {second_status}"
+    # 进度状态
+    diff_status = []
+    for d in DIFFICULTIES:
+        label = get_diff_label_short(d, locale)
+        if progress.get(f"{d}_completed"):
+            diff_status.append(f"✅ {label}")
+        elif progress.get(f"{d}_wrong_attempts", 0) > 0:
+            diff_status.append(f"⏳ {label} ({progress[f'{d}_wrong_attempts']}x)")
+        else:
+            diff_status.append(f"⬜ {label}")
 
     embed.add_field(
-        name=f"🎮 {t(interaction, 'profile_today_challenge')}",
-        value=f"{challenge_text}\n{t(interaction, 'profile_extra_available')}: {extra_attempts}",
-        inline=False
+        name=localize(locale, "🎮 今日进度", "🎮 今日進度", "🎮 Today's Progress"),
+        value="\n".join(diff_status),
+        inline=False,
     )
 
+    # 奖券
     embed.add_field(
-        name=f"📨 {t(interaction, 'profile_invite_stats')}",
-        value=f"{t(interaction, 'profile_total_invited')}: {stats['total_invites']}\n"
-               f"{t(interaction, 'profile_success_joined')}: {stats['completed_invites']}\n"
-               f"{t(interaction, 'invite_extra_earned')}: {stats['completed_invites']}",
-        inline=False
+        name=localize(locale, "🎟️ 抽奖券", "🎟️ 抽獎券", "🎟️ Tickets"),
+        value=f"**{tickets}** {localize(locale, "张", "張", "available")}\n"
+              f"{localize(locale, '每日 10:00 (UTC+8) 重置', '每日 10:00 (UTC+8) 重置', 'Resets daily at 10:00 (UTC+8)')}",
+        inline=False,
     )
+
+    # 排行榜排名
+    lb = db.get_today_leaderboard(today)
+    rank = next((i+1 for i, e in enumerate(lb) if e["discord_id"] == user_id), None)
+    if rank:
+        entry = next(e for e in lb if e["discord_id"] == user_id)
+        total_min = int(entry["total_time"] // 60)
+        total_sec = int(entry["total_time"] % 60)
+        embed.add_field(
+            name=localize(locale, "🏆 今日排名", "🏆 今日排名", "🏆 Today's Rank"),
+            value=f"#{rank} | {localize(locale, f'总用时 {total_min}分{total_sec}秒', f'總用時 {total_min}分{total_sec}秒', f'Total: {total_min}m {total_sec}s')}",
+            inline=False,
+        )
+
+    # 检查昨日冠军奖励
+    yesterday = yesterday_str()
+    winner = db.get_yesterday_winner(yesterday)
+    if winner and winner["discord_id"] == user_id:
+        rank_msg = localize(locale,
+            "🏆 你是昨日最快完成挑战第一名！\n🎟️ 已获得 1 张额外抽奖券奖励",
+            "🏆 你是昨日最快完成挑戰第一名！\n🎟️ 已獲得 1 張額外抽獎券獎勵",
+            "🏆 You were yesterday's fastest! 🎟️ +1 ticket bonus")
+        
+        # 如果今天还没领过奖励，发奖
+        if not db.check_rank_bonus(user_id, today):
+            db.award_rank_bonus(user_id, today)
+            rank_msg = localize(locale,
+                "🎉 恭喜你获得昨日最快完成挑战第一名！\n已发放 1 张抽奖券到你的账户 🎟️",
+                "🎉 恭喜你獲得昨日最快完成挑戰第一名！\n已發放 1 張抽獎券到你的賬戶 🎟️",
+                "🎉 Congratulations! You were yesterday's fastest!\n1 ticket has been added to your account 🎟️")
+        
+        embed.add_field(
+            name=localize(locale, "🎉 昨日冠军", "🎉 昨日冠軍", "🎉 Yesterday's #1"),
+            value=rank_msg,
+            inline=False,
+        )
+        
+        # 同时检查自定义嘲讽提交权限
+        existing = db.cursor.execute(
+            "SELECT COUNT(*) as cnt FROM custom_taunts WHERE submitter_discord_id = ?",
+            (user_id,)
+        ).fetchone()
+        if existing and existing["cnt"] == 0:
+            embed.add_field(
+                name=localize(locale, "💬 自定义嘲讽", "💬 自定義嘲諷", "💬 Custom Taunt"),
+                value=localize(locale,
+                    "作为昨日冠军，你可以提交一条自定义嘲讽语句！\n点下方按钮提交，审核通过后会在游戏中随机出现。",
+                    "作為昨日冠軍，你可以提交一條自定義嘲諷語句！\n點下方按鈕提交，審核通過後會在遊戲中隨機出現。",
+                    "As yesterday's #1, submit a custom taunt!\nClick the button below - it may appear in game after admin approval."),
+                inline=False,
+            )
+
+    # 添加嘲讽提交按钮（如果是昨日冠军且未提交过）
+    profile_view = discord.ui.View()
+    if winner and winner["discord_id"] == user_id:
+        existing_count = db.cursor.execute(
+            "SELECT COUNT(*) as cnt FROM custom_taunts WHERE submitter_discord_id = ?",
+            (user_id,)
+        ).fetchone()["cnt"]
+        if existing_count == 0:
+            taunt_btn = discord.ui.Button(
+                label=localize(locale, "💬 提交嘲讽", "💬 提交嘲諷", "💬 Submit Taunt"),
+                style=discord.ButtonStyle.secondary,
+                custom_id="mm_submit_taunt",
+            )
+            profile_view.add_item(taunt_btn)
     
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.response.send_message(embed=embed, view=profile_view, ephemeral=True)
 
 async def is_admin(interaction: discord.Interaction) -> bool:
     """检查用户是否为管理员"""
@@ -1576,6 +1758,7 @@ async def admin_check(interaction: discord.Interaction) -> bool:
     return True
 
 @client.tree.command(name="reset_all", description="[Admin Only] Reset all player progress for testing")
+@app_commands.default_permissions(administrator=True)
 @app_commands.check(admin_check)
 async def reset_all_command(interaction: discord.Interaction):
     """管理员命令：重置所有玩家进度"""
@@ -1584,13 +1767,22 @@ async def reset_all_command(interaction: discord.Interaction):
     
     try:
         db.reset_all_progress()
+        # 同时重置 Misty Monsters 数据库
+        from games.misty_monsters.database import MistyDatabase
+        mm_db = MistyDatabase()
+        for table in ['daily_player_questions', 'player_progress', 'player_tickets', 'share_records']:
+            mm_db.cursor.execute(f'DELETE FROM {table}')
+        mm_db.commit()
+        mm_db.close()
+
         embed = discord.Embed(
             title="✅ Reset Complete",
-            description="All player progress has been reset!\n\n"
-                       "Cleared data:\n"
-                       "• All player challenge progress\n"
-                       "• All extra attempts\n"
-                       "• All referral records\n\n"
+            description="All player progress has been reset!\\n\\n"
+                       "Cleared data:\\n"
+                       "• All crossword progress\\n"
+                       "• All Misty Monsters progress, tickets, share records\\n"
+                       "• All extra attempts\\n"
+                       "• All referral records\\n\\n"
                        "Players can now start fresh challenges.",
             color=discord.Color.green()
         )

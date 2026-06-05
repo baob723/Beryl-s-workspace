@@ -92,6 +92,9 @@ class Database:
                 total_time INTEGER,
                 reward_code TEXT,
                 reward_tier TEXT,
+                easy_reward_code TEXT,
+                medium_reward_code TEXT,
+                hard_reward_code TEXT,
                 PRIMARY KEY (discord_id, challenge_date, attempt_number)
             )
         ''')
@@ -409,6 +412,33 @@ class Database:
         ''', (next_order, discord_id, discord_username, challenge_date, code))
         self.conn.commit()
         return True
+    
+    def set_level_reward_code(self, discord_id, challenge_date, attempt_number, difficulty, code):
+        """设置玩家特定级别的奖励兑换码"""
+        field_name = f'{difficulty}_reward_code'
+        self.cursor.execute(f'''
+            UPDATE player_progress 
+            SET {field_name} = ?
+            WHERE discord_id = ? AND challenge_date = ? AND attempt_number = ?
+        ''', (code, discord_id, challenge_date, attempt_number))
+        self.conn.commit()
+        return True
+    
+    def get_level_reward_codes(self, discord_id, challenge_date, attempt_number=1):
+        """获取玩家各级别已获得的奖励兑换码"""
+        self.cursor.execute('''
+            SELECT easy_reward_code, medium_reward_code, hard_reward_code
+            FROM player_progress
+            WHERE discord_id = ? AND challenge_date = ? AND attempt_number = ?
+        ''', (discord_id, challenge_date, attempt_number))
+        row = self.cursor.fetchone()
+        if row:
+            return {
+                'easy': row['easy_reward_code'],
+                'medium': row['medium_reward_code'],
+                'hard': row['hard_reward_code']
+            }
+        return {'easy': None, 'medium': None, 'hard': None}
     
     def get_code_stats(self, tier):
         """获取兑换码统计"""

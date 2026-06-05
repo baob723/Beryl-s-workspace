@@ -1297,6 +1297,10 @@ async def handle_button_interaction(interaction: discord.Interaction, bot: disco
                 return
         await interaction.response.send_message("❌ 无法获取提示", ephemeral=True)
 
+    # ── 继续抽奖按钮（必须在 mm_continue_ 前缀之前检查）──
+    elif custom_id == "mm_continue_draw":
+        await ui.show_lottery(interaction, new_message=True)
+
     # ── 返回游戏按钮 ──
     elif custom_id.startswith("mm_back_"):
         await ui.show_challenge(interaction)
@@ -1415,10 +1419,6 @@ async def handle_button_interaction(interaction: discord.Interaction, bot: disco
     # ── 抽奖按钮 ──
     elif custom_id == "mm_lottery_" + today:
         await ui.show_lottery(interaction)
-
-    # ── 继续抽奖（发新消息不覆盖上次结果）──
-    elif custom_id == "mm_continue_draw":
-        await ui.show_lottery(interaction, new_message=True)
 
     # ── 抽奖次数选择 → 立即抽奖 ──
     elif custom_id.startswith("mm_draw_"):
