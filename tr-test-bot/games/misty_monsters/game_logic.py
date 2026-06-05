@@ -1008,12 +1008,30 @@ async def _do_lottery_draw(interaction: discord.Interaction, db, user_id: str, t
     results = []
     total_spent = 0
     
+    # 抽奖过程中实时更新可用码数，防止某奖品码用完后的无声失败
+    available_prizes = [p for p in prizes if prize_code_counts.get(p["id"], 0) > 0]
+    if not available_prizes:
+        await interaction.response.send_message(
+            localize(locale,
+                "所有奖品兑换码已用完，请联系管理员补充。",
+                "所有獎品兌換碼已用完，請聯繫管理員補充。",
+                "All prize codes are exhausted. Please ask admin to add codes."),
+            ephemeral=True
+        )
+        return
+    
     for _ in range(actual_draws):
-        # 按概率选奖品
-        rand_val = random.random() * 1.0  # 总概率=100%
+        # 实时过滤还有码的奖品
+        still_available = [p for p in available_prizes if prize_code_counts.get(p["id"], 0) > 0]
+        if not still_available:
+            break
+        
+        # 按概率选奖品（只从有码的里面选）
+        total_prob = sum(p["probability"] for p in still_available)
+        rand_val = random.random() * total_prob
         cumulative = 0
-        chosen = prizes[-1]
-        for p in prizes:
+        chosen = still_available[-1]
+        for p in still_available:
             cumulative += p["probability"]
             if rand_val <= cumulative:
                 chosen = p
@@ -1025,6 +1043,7 @@ async def _do_lottery_draw(interaction: discord.Interaction, db, user_id: str, t
             db.use_code(code, user_id, str(interaction.user))
             results.append({"prize": chosen["name"], "code": code})
             total_spent += 1
+            prize_code_counts[chosen["id"]] -= 1  # 更新剩余码数
 
     remaining = db.get_tickets(user_id, today)
     
