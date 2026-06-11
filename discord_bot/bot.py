@@ -5,6 +5,7 @@ import asyncio
 import random
 import string
 from datetime import datetime, date
+from typing import Literal
 from database import Database
 from games.misty_monsters.game_logic import (
     MistyMonstersUI, handle_button_interaction, ShareJoinView,
@@ -108,7 +109,7 @@ I18N = {
         'error_init': '初始化挑战失败，请稍后重试。',
         'error_not_ready': '今日题目尚未准备好，请稍后重试。',
         'error_not_found': '题目未找到。',
-        'out_of_stock': '该等级兑换码暂时缺货，请联系管理员。',
+        'out_of_stock': '该等级兑换码暂时缺货，请联系管理员。\n需要帮助？加入支持服务器：https://discord.gg/jxm8tjkttF',
         'first_attempt': '第一次挑战',
         'second_attempt': '第二次挑战（额外）',
         'available_extra': '可用额外次数',
@@ -227,7 +228,7 @@ I18N = {
         'error_init': '初始化挑戰失敗，請稍後重試。',
         'error_not_ready': '今日題目尚未準備好，請稍後重試。',
         'error_not_found': '題目未找到。',
-        'out_of_stock': '該等級兌換碼暫時缺貨，請聯繫管理員。',
+        'out_of_stock': '該等級兌換碼暫時缺貨，請聯繫管理員。\n需要幫助？加入支援伺服器：https://discord.gg/jxm8tjkttF',
         'first_attempt': '第一次挑戰',
         'second_attempt': '第二次挑戰（額外）',
         'available_extra': '可用額外次數',
@@ -329,7 +330,7 @@ I18N = {
         'error_init': 'Error: Could not initialize challenge. Please try again later.',
         'error_not_ready': 'Error: Today\'s questions are not ready. Please try again later.',
         'error_not_found': 'Error: Question not found.',
-        'out_of_stock': 'Sorry, reward codes for this tier are temporarily out of stock. Please contact an administrator.',
+        'out_of_stock': 'Sorry, reward codes for this tier are temporarily out of stock. Please contact an administrator.\nNeed help? Join our support server: https://discord.gg/jxm8tjkttF',
         'first_attempt': 'First Attempt',
         'second_attempt': 'Second Attempt (Extra)',
         'available_extra': 'Available Extra Attempts',
@@ -1387,7 +1388,7 @@ async def show_challenge_result(interaction: discord.Interaction, progress):
                 color=discord.Color.blue()
             )
         
-        embed.set_footer(text="📅 Leaderboard resets daily at 10:00 AM (UTC+8)")
+        embed.set_footer(text="📅 Leaderboard resets daily at 10:00 AM (UTC+8)\n📞 Need help? https://discord.gg/jxm8tjkttF")
         await interaction.response.send_message(embed=embed, ephemeral=True)
         print("[DEBUG] show_challenge_result completed successfully")
     except Exception as e:
@@ -1411,7 +1412,7 @@ async def on_ready():
     print(f'Bot is in {len(client.guilds)} guilds')
     
     # 设置 bot 活动状态
-    activity = discord.Activity(type=discord.ActivityType.playing, name="Teon R Mini Game")
+    activity = discord.Activity(type=discord.ActivityType.playing, name="Misty Monsters")
     await client.change_presence(activity=activity)
     
     # 启动定时任务调度器（后台线程）
@@ -1435,6 +1436,8 @@ async def on_interaction(interaction: discord.Interaction):
 @client.tree.command(name="game", description="Start playing Teon R: Misty Monsters")
 async def game_command(interaction: discord.Interaction):
     """Teon R: Misty Monsters 游戏主命令"""
+    if not await check_channel(interaction):
+        return
     try:
         ui = MistyMonstersUI(client)
         if interaction.response.is_done():
@@ -1455,6 +1458,8 @@ async def game_command(interaction: discord.Interaction):
 @client.tree.command(name="leaderboard", description="View today's leaderboard")
 async def leaderboard_command(interaction: discord.Interaction):
     """排行榜 - Misty Monsters"""
+    if not await check_channel(interaction):
+        return
     locale = str(interaction.locale)
     today = today_str()
     db = get_db()
@@ -1490,6 +1495,8 @@ async def leaderboard_command(interaction: discord.Interaction):
 @client.tree.command(name="rules", description="View game rules")
 async def rules_command(interaction: discord.Interaction):
     """规则说明 - Misty Monsters"""
+    if not await check_channel(interaction):
+        return
     locale = str(interaction.locale)
     embed = discord.Embed(
         title=localize(locale, "📜 Teon R: Misty Monsters 规则", "📜 Teon R: Misty Monsters 規則", "📜 Teon R: Misty Monsters Rules"),
@@ -1527,9 +1534,10 @@ async def rules_command(interaction: discord.Interaction):
             "  - 抽奖券归零\n"
             "  - 挑战进度重置\n"
             "  - 排行榜结算\n"
-            "• 昨日第1名可在重置后首次登录时领取奖励 + 提交嘲讽\n\n"
+            "• 昨日第1名可在次日首次登录时领取奖励 + 提交嘲讽\n\n"
             "━━━━━━━━━━━━━━━━\n"
-            "🎮 使用 `/game` 开始挑战！",
+            "🎮 使用 `/game` 开始挑战！\n\n"
+            "📞 需要帮助？加入支持服务器：https://discord.gg/jxm8tjkttF",
             "**猜圖遊戲：看處理後的圖片猜怪物名字！**\n\n"
             "━━━━━━━━━━━━━━━━\n"
             "**🎮 基本玩法**\n"
@@ -1565,7 +1573,8 @@ async def rules_command(interaction: discord.Interaction):
             "  - 排行榜結算\n"
             "• 昨日第1名可在重置後首次登錄時領取獎勵 + 提交嘲諷\n\n"
             "━━━━━━━━━━━━━━━━\n"
-            "🎮 使用 `/game` 開始挑戰！",
+            "🎮 使用 `/game` 開始挑戰！\n\n"
+            "📞 需要幫助？加入支援伺服器：https://discord.gg/jxm8tjkttF",
             "**Guess the monster from processed images!**\n\n"
             "━━━━━━━━━━━━━━━━\n"
             "**🎮 Gameplay**\n"
@@ -1601,7 +1610,8 @@ async def rules_command(interaction: discord.Interaction):
             "  - Leaderboard settles\n"
             "• Yesterday's #1 gets reward on first login\n\n"
             "━━━━━━━━━━━━━━━━\n"
-            "🎮 Use `/game` to start!"),
+            "🎮 Use `/game` to start!\n\n"
+            "📞 Need help? Join our support server: https://discord.gg/jxm8tjkttF"),
         color=0xc8a87c,
     )
     await interaction.response.send_message(embed=embed, ephemeral=True)
@@ -1609,6 +1619,8 @@ async def rules_command(interaction: discord.Interaction):
 @client.tree.command(name="profile", description="View your profile and stats")
 async def profile_command(interaction: discord.Interaction):
     """个人资料 - Misty Monsters"""
+    if not await check_channel(interaction):
+        return
     locale = str(interaction.locale)
     user_id = str(interaction.user.id)
     today = today_str()
@@ -1757,6 +1769,45 @@ async def admin_check(interaction: discord.Interaction) -> bool:
         raise app_commands.CheckFailure("Permission Denied")
     return True
 
+# ═══════════════════════════════════════════════
+# 频道白名单
+# ═══════════════════════════════════════════════
+
+async def check_channel(interaction: discord.Interaction) -> bool:
+    """检查频道是否在白名单中，不在则提示。返回 True=允许使用"""
+    if not interaction.guild:
+        return True  # DM 不限制
+    mm_db = get_db()
+    if not mm_db.has_whitelist(str(interaction.guild_id)):
+        return True  # 未设置白名单 = 全频道可用
+    if mm_db.is_channel_allowed(str(interaction.guild_id), str(interaction.channel_id)):
+        return True
+    # 不在白名单，列出允许的频道
+    allowed = mm_db.get_allowed_channels(str(interaction.guild_id))
+    # 筛选用户有权限看到的频道（排除私密/无访问权限的）
+    visible = []
+    for ch_id in allowed:
+        try:
+            ch = interaction.guild.get_channel(int(ch_id))
+            if ch and ch.permissions_for(interaction.user).read_messages:
+                visible.append(ch_id)
+        except:
+            pass
+    if not visible:
+        visible = allowed  # 兜底：全列出来
+    channels = "\n".join(f"• <#{ch}>" for ch in visible)
+    locale = get_locale(interaction)
+    msg = {
+        "zh-CN": f"🔒 请在以下频道使用 Bot 指令：\n{channels}",
+        "zh-TW": f"🔒 請在以下頻道使用 Bot 指令：\n{channels}",
+        "en": f"🔒 Please use the bot in these channels:\n{channels}",
+    }.get(locale, f"🔒 Please use the bot in these channels:\n{channels}")
+    try:
+        await interaction.response.send_message(msg, ephemeral=True)
+    except:
+        pass
+    return False
+
 @client.tree.command(name="reset_all", description="[Admin Only] Reset all player progress for testing")
 @app_commands.default_permissions(administrator=True)
 @app_commands.check(admin_check)
@@ -1805,6 +1856,50 @@ async def reset_all_error(interaction: discord.Interaction, error):
             color=discord.Color.red()
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)
+
+# ═══════════════════════════════════════════════
+# /set_channel 命令
+# ═══════════════════════════════════════════════
+
+@client.tree.command(name="set_channel", description="Manage which channels the bot can be used in")
+@app_commands.default_permissions(administrator=True)
+@app_commands.describe(
+    action='Action: "add"=allow channel, "remove"=block channel, "list"=view allowed, "all"=allow all channels',
+    channel="Target channel (required for add/remove)"
+)
+async def set_channel_command(
+    interaction: discord.Interaction,
+    action: Literal["add", "remove", "list", "all"],
+    channel: discord.TextChannel = None
+):
+    """Channel whitelist management"""
+    if not interaction.guild:
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    
+    mm_db = get_db()
+    guild_id = str(interaction.guild_id)
+    
+    if action in ("add", "remove") and not channel:
+        await interaction.response.send_message("❌ Please specify a channel.", ephemeral=True)
+        return
+    
+    if action == "add":
+        mm_db.add_allowed_channel(guild_id, str(channel.id))
+        await interaction.response.send_message(f"✅ Allowed channel added: {channel.mention}", ephemeral=True)
+    elif action == "remove":
+        mm_db.remove_allowed_channel(guild_id, str(channel.id))
+        await interaction.response.send_message(f"✅ Channel removed: {channel.mention}", ephemeral=True)
+    elif action == "list":
+        allowed = mm_db.get_allowed_channels(guild_id)
+        if not allowed:
+            await interaction.response.send_message("📋 No channel restrictions set. The bot can be used in all channels.", ephemeral=True)
+        else:
+            channels = "\n".join(f"• <#{ch}>" for ch in allowed)
+            await interaction.response.send_message(f"📋 **Allowed channels:**\n{channels}", ephemeral=True)
+    elif action == "all":
+        mm_db.clear_allowed_channels(guild_id)
+        await interaction.response.send_message("✅ Channel restrictions removed. The bot can now be used in all channels.", ephemeral=True)
 
 # ========== 启动 ==========
 

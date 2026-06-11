@@ -161,6 +161,15 @@ class MistyDatabase:
             )
         ''')
 
+        # ─── 频道白名单 ───
+        self.cursor.execute('''
+            CREATE TABLE IF NOT EXISTS channel_whitelist (
+                guild_id TEXT NOT NULL,
+                channel_id TEXT NOT NULL,
+                PRIMARY KEY (guild_id, channel_id)
+            )
+        ''')
+
         self.conn.commit()
 
         # 兼容旧表：添加 total_wrong_attempts 字段（如果不存在）
@@ -731,6 +740,54 @@ class MistyDatabase:
             inserted += 1
         self.conn.commit()
         return inserted
+
+    # ─── 频道白名单 ───
+
+    def add_allowed_channel(self, guild_id: str, channel_id: str):
+        self.cursor.execute(
+            "INSERT OR IGNORE INTO channel_whitelist (guild_id, channel_id) VALUES (?, ?)",
+            (str(guild_id), str(channel_id))
+        )
+        self.conn.commit()
+
+    def remove_allowed_channel(self, guild_id: str, channel_id: str):
+        self.cursor.execute(
+            "DELETE FROM channel_whitelist WHERE guild_id=? AND channel_id=?",
+            (str(guild_id), str(channel_id))
+        )
+        self.conn.commit()
+
+    def get_allowed_channels(self, guild_id: str) -> list:
+        self.cursor.execute(
+            "SELECT channel_id FROM channel_whitelist WHERE guild_id=? ORDER BY channel_id",
+            (str(guild_id),)
+        )
+        return [row["channel_id"] for row in self.cursor.fetchall()]
+
+    def is_channel_allowed(self, guild_id: str, channel_id: str) -> bool:
+        self.cursor.execute(
+            "SELECT COUNT(*) as cnt FROM channel_whitelist WHERE guild_id=? AND channel_id=?",
+            (str(guild_id), str(channel_id))
+        )
+        row = self.cursor.fetchone()
+        return row["cnt"] > 0
+
+    def has_whitelist(self, guild_id: str) -> bool:
+        """检查该服务器是否设置了白名单"""
+        self.cursor.execute(
+            "SELECT COUNT(*) as cnt FROM channel_whitelist WHERE guild_id=?",
+            (str(guild_id),)
+        )
+        row = self.cursor.fetchone()
+        return row["cnt"] > 0
+
+    def clear_allowed_channels(self, guild_id: str):
+        """清空该服务器的所有白名单"""
+        self.cursor.execute(
+            "DELETE FROM channel_whitelist WHERE guild_id=?",
+            (str(guild_id),)
+        )
+        self.conn.commit()
 
     def close(self):
         self.conn.close()

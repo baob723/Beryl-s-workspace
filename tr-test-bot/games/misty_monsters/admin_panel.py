@@ -360,7 +360,8 @@ def prizes_list():
 @app.route("/prizes/add", methods=["POST"])
 def prize_add():
     name = request.form.get("name", "")
-    qty = int(request.form.get("quantity", 0))
+    qty_str = request.form.get("quantity", "0").strip()
+    qty = int(qty_str) if qty_str else 0
     prob = float(request.form.get("probability", 0))
     order = int(request.form.get("display_order", 0))
     if not name:
@@ -555,7 +556,8 @@ def prize_edit_form():
 def prize_edit_save():
     pid = int(request.form.get("id", 0))
     name = request.form.get("name", "")
-    qty = int(request.form.get("quantity", 0))
+    qty_str = request.form.get("quantity", "0").strip()
+    qty = int(qty_str) if qty_str else 0
     prob = float(request.form.get("probability", 0))
     if prob <= 0 or prob > 1:
         flash("概率必须在 0.01 ~ 1.0 之间", "error")

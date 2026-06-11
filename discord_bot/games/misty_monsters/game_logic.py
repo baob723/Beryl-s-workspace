@@ -997,9 +997,9 @@ async def _do_lottery_draw(interaction: discord.Interaction, db, user_id: str, t
         msg = ", ".join(low_prizes)
         await interaction.response.send_message(
             localize(locale,
-                f"以下奖品兑换码不足，请联系管理员补充后再抽奖：{msg}",
-                f"以下獎品兌換碼不足，請聯繫管理員補充後再抽獎：{msg}",
-                f"Not enough codes for: {msg}. Please ask admin to add codes."),
+                f"以下奖品兑换码不足，请联系管理员补充后再抽奖：{msg}\n\n需要帮助？加入支持服务器：https://discord.gg/jxm8tjkttF",
+                f"以下獎品兌換碼不足，請聯繫管理員補充後再抽獎：{msg}\n\n需要幫助？加入支援伺服器：https://discord.gg/jxm8tjkttF",
+                f"Not enough codes for: {msg}. Please ask admin to add codes.\n\nNeed help? Join our support server: https://discord.gg/jxm8tjkttF"),
             ephemeral=True
         )
         return
@@ -1013,9 +1013,9 @@ async def _do_lottery_draw(interaction: discord.Interaction, db, user_id: str, t
     if not available_prizes:
         await interaction.response.send_message(
             localize(locale,
-                "所有奖品兑换码已用完，请联系管理员补充。",
-                "所有獎品兌換碼已用完，請聯繫管理員補充。",
-                "All prize codes are exhausted. Please ask admin to add codes."),
+                "所有奖品兑换码已用完，请联系管理员补充。\n\n需要帮助？加入支持服务器：https://discord.gg/jxm8tjkttF",
+                "所有獎品兌換碼已用完，請聯繫管理員補充。\n\n需要幫助？加入支援伺服器：https://discord.gg/jxm8tjkttF",
+                "All prize codes are exhausted. Please ask admin to add codes.\n\nNeed help? Join our support server: https://discord.gg/jxm8tjkttF"),
             ephemeral=True
         )
         return
@@ -1060,6 +1060,9 @@ async def _do_lottery_draw(interaction: discord.Interaction, db, user_id: str, t
             f"Drew {total_spent} time(s), used {total_spent} ticket(s)\n\n" + "\n".join(result_lines) + f"\n\n🎟️ Remaining: **{remaining}**"),
         color=0xf0d060,
     )
+    result_embed.set_footer(text=localize(locale,
+        "📞 需要帮助？加入支持服务器", "📞 需要幫助？加入支援伺服器",
+        "📞 Need help? Join our support server") + " https://discord.gg/jxm8tjkttF")
     
     # 抽奖结果加返回按钮和继续抽奖
     result_view = discord.ui.View()
@@ -1088,6 +1091,9 @@ async def _do_lottery_draw(interaction: discord.Interaction, db, user_id: str, t
                 description="\n".join(dm_lines),
                 color=0xf0d060,
             )
+            dm_embed.set_footer(text=localize(locale,
+                "📞 需要帮助？加入支持服务器", "📞 需要幫助？加入支援伺服器",
+                "📞 Need help? Join our support server") + " https://discord.gg/jxm8tjkttF")
             await interaction.user.send(embed=dm_embed)
         except discord.Forbidden:
             pass  # 玩家关闭了 DM，忽略
