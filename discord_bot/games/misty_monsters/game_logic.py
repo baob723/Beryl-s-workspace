@@ -206,7 +206,7 @@ DIFFICULTY_LABELS = {
     "medium": {"zh-CN": "🌑 中等", "zh-TW": "🌑 中等", "en": "🌑 Medium"},
     "hard":   {"zh-CN": "💀 困难", "zh-TW": "💀 困難", "en": "💀 Hard"},
 }
-DIFFICULTY_TICKETS = {"easy": 1, "medium": 2, "hard": 3}
+DIFFICULTY_TICKETS = {"easy": 1, "medium": 1, "hard": 1}
 
 
 def get_diff_label(difficulty: str, locale: str) -> str:
